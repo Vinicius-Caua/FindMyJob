@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Uso de IA — FindMyJob{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900">Uso de IA &amp; Economia de Tokens</h1>
+      <p class="text-sm text-slate-600">
+        Modelo configurado: <code class="px-1.5 py-0.5 rounded bg-slate-100 text-xs">{{ settings.gemini_model }}</code>
+        · Limite diário: <strong>{{ metrics.today_real_calls }} / {{ settings.llm_daily_call_limit }}</strong> chamadas reais
+      </p>
+    </div>
+    <form method="post" action="/usage/models">
+      <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">
+        Validar modelos Flash (models.list)
+      </button>
+    </form>
+  </div>
+
+  {% if models_error %}
+  <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{{ models_error }}</div>
+  {% endif %}
+  {% if live_models is not none %}
+  <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
+    <div class="text-sm font-semibold text-emerald-900">Modelos Flash disponíveis na sua chave Gemini:</div>
+    <div class="flex flex-wrap gap-2">
+      {% for m in live_models %}
+      <span class="px-2.5 py-1 rounded-md text-xs font-mono {% if m == settings.gemini_model %}bg-emerald-700 text-white font-bold{% else %}bg-white text-emerald-800 border border-emerald-200{% endif %}">
+        {{ m }}{% if m == settings.gemini_model %} (ativo){% endif %}
+      </span>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="rounded-xl border p-4 space-y-2
+    {% if quota.status_level in ('danger', 'exhausted') %}border-rose-300 bg-rose-50 text-rose-950
+    {% elif quota.status_level == 'warning' %}border-orange-300 bg-orange-50 text-orange-950
+    {% elif quota.status_level == 'unconfigured' %}border-slate-200 bg-slate-50 text-slate-800
+    {% else %}border-emerald-200 bg-emerald-50 text-emerald-950{% endif %}">
+    <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wide">
+      <span>Termômetro de Cota: {{ quota.thermometer_label }}</span>
+      <span class="tabular-nums">{{ quota.min_remaining_pct }}% livre</span>
+    </div>
+    <div class="relative w-full h-3 rounded-full bg-gradient-to-r from-rose-500 via-orange-400 to-emerald-500">
+      <span
+        class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-white border-2 border-slate-900 shadow"
+        style="left: clamp(2%, {{ quota.min_remaining_pct }}%, 98%);"
+      ></span>
+    </div>
+    <p class="text-xs">{{ quota.thermometer_message }}</p>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase text-slate-600">Orçamento de Tokens Restantes Hoje</span>
+        <span class="text-sm font-extrabold text-slate-900 tabular-nums">
+          {{ "{:,}".format(quota.tokens_remaining).replace(",", ".") }} / {{ "{:,}".format(quota.tokens_limit).replace(",", ".") }} ({{ quota.tokens_remaining_pct }}%)
+        </span>
+      </div>
+      <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+        <div class="h-full rounded-full {% if quota.tokens_remaining_pct <= 20 %}bg-rose-500{% elif quota.tokens_remaining_pct <= 50 %}bg-orange-500{% else %}bg-emerald-500{% endif %}" style="width: {{ quota.tokens_remaining_pct }}%"></div>
+      </div>
+      <div class="text-xs text-slate-500 flex justify-between">
+        <span>Renova limite local em: <strong>{{ quota.local_reset_short }}</strong> ({{ quota.local_reset_display }})</span>
+        <span>Config: <code>LLM_DAILY_TOKEN_LIMIT</code></span>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase text-slate-600">Chamadas Reais Restantes Hoje</span>
+        <span class="text-sm font-extrabold text-slate-900 tabular-nums">
+          {{ quota.calls_remaining }} / {{ quota.calls_limit }} ({{ quota.calls_remaining_pct }}%)
+        </span>
+      </div>
+      <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+        <div class="h-full rounded-full {% if quota.calls_remaining_pct <= 20 %}bg-rose-500{% elif quota.calls_remaining_pct <= 50 %}bg-orange-500{% else %}bg-indigo-600{% endif %}" style="width: {{ quota.calls_remaining_pct }}%"></div>
+      </div>
+      <div class="text-xs text-slate-500 flex justify-between">
+        <span>Renova cota Google AI Studio em: <strong>{{ quota.google_reset_short }}</strong> ({{ quota.google_reset_display }})</span>
+        <span>Config: <code>LLM_DAILY_CALL_LIMIT</code></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+      <div class="text-xs font-semibold text-slate-500 uppercase">Chamadas Hoje</div>
+      <div class="text-3xl font-extrabold text-slate-900 mt-1">{{ metrics.today_real_calls }}</div>
+      <div class="text-xs text-slate-500 mt-1">Cache hits hoje: {{ metrics.today_cache_hits }}</div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+      <div class="text-xs font-semibold text-slate-500 uppercase">Tokens Hoje</div>
+      <div class="text-2xl font-extrabold text-slate-900 mt-1">{{ metrics.today_input_tokens + metrics.today_output_tokens }}</div>
+      <div class="text-xs text-slate-500 mt-1">In: {{ metrics.today_input_tokens }} · Out: {{ metrics.today_output_tokens }}</div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+      <div class="text-xs font-semibold text-slate-500 uppercase">Chamadas no Mês</div>
+      <div class="text-3xl font-extrabold text-slate-900 mt-1">{{ metrics.month_real_calls }}</div>
+      <div class="text-xs text-slate-500 mt-1">Tokens mês: {{ metrics.month_input_tokens + metrics.month_output_tokens }}</div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+      <div class="text-xs font-semibold text-slate-500 uppercase">Taxa de Cache Hit (Mês)</div>
+      <div class="text-3xl font-extrabold text-emerald-600 mt-1">{{ metrics.cache_hit_rate }}%</div>
+      <div class="text-xs text-slate-500 mt-1">{{ metrics.month_cache_hits }} economias de chamada</div>
+    </div>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="px-5 py-3 border-b border-slate-100 font-semibold text-sm text-slate-900">Histórico Recente de Chamadas</div>
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-xs">
+        <thead class="bg-slate-50 text-slate-600 uppercase">
+          <tr>
+            <th class="px-4 py-2.5 text-left">Data</th>
+            <th class="px-4 py-2.5 text-left">Tipo</th>
+            <th class="px-4 py-2.5 text-left">Modelo</th>
+            <th class="px-4 py-2.5 text-left">Cache</th>
+            <th class="px-4 py-2.5 text-right">Tokens (In/Out)</th>
+            <th class="px-4 py-2.5 text-right">Latência</th>
+            <th class="px-4 py-2.5 text-left">Status</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for c in metrics.recent_calls %}
+          <tr>
+            <td class="px-4 py-2 text-slate-600 whitespace-nowrap">{{ c.created_at.strftime('%d/%m %H:%M') }}</td>
+            <td class="px-4 py-2 font-medium text-slate-900">{{ c.call_type }}</td>
+            <td class="px-4 py-2 font-mono text-slate-600">{{ c.model }}</td>
+            <td class="px-4 py-2">
+              {% if c.cache_hit %}
+              <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">Cache Hit</span>
+              {% else %}
+              <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">API</span>
+              {% endif %}
+            </td>
+            <td class="px-4 py-2 text-right font-mono">{{ c.input_tokens }} / {{ c.output_tokens }}</td>
+            <td class="px-4 py-2 text-right text-slate-600">{{ c.latency_ms }} ms</td>
+            <td class="px-4 py-2">
+              {% if c.error %}
+              <span class="text-rose-600 font-medium" title="{{ c.error }}">Erro: {{ c.error[:45] }}</span>
+              {% else %}
+              <span class="text-emerald-600 font-medium">OK</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" class="px-4 py-6 text-center text-slate-500">Nenhuma chamada registrada ainda.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

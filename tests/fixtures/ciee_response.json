@@ -1,0 +1,30 @@
+{
+  "content": [
+    {
+      "codigoVaga": 6257999,
+      "tipoVaga": "ESTAGIO",
+      "nomeEmpresa": "Tech Estágios LTDA",
+      "areaAtuacao": "Desenvolvimento de Sistemas",
+      "areaProfissional": "Tecnologia da Informação",
+      "bolsaAuxilio": 1800,
+      "beneficios": [{"codigo": 1, "beneficio": "Vale transporte"}],
+      "descricao": "Estágio em desenvolvimento Python e SQL.",
+      "local": {"bairro": "Centro", "cidade": "Belo Horizonte", "uf": "MG"},
+      "atividades": ["Desenvolver scripts Python", "Escrever consultas SQL"],
+      "requisitos": {"semestreInicio": 2, "semestreFinal": 7}
+    },
+    {
+      "codigoVaga": 6258000,
+      "tipoVaga": "ESTAGIO",
+      "nomeEmpresa": "Padaria Central",
+      "areaAtuacao": null,
+      "areaProfissional": "Gastronomia",
+      "bolsaAuxilio": 1000,
+      "descricao": "Auxiliar de cozinha.",
+      "local": {"cidade": "São Paulo", "uf": "SP"},
+      "atividades": ["Preparar alimentos"]
+    }
+  ],
+  "last": true,
+  "totalElements": 2
+}

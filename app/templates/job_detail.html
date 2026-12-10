@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title }} — FindMyJob{% endblock %}
+
+{% block content %}
+<div x-data="{ applyPrompt: false }" class="space-y-6">
+  <div class="flex items-center justify-between">
+    <a href="/jobs" class="text-xs font-semibold text-indigo-600 hover:underline">&larr; Voltar para vagas</a>
+    {% if application %}
+    <a href="/applications" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+      Candidatura registrada: {{ application.status }} &rarr;
+    </a>
+    {% endif %}
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+    <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
+      <div class="space-y-2">
+        <div class="flex flex-wrap gap-2">
+          <span class="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-700 uppercase">{{ job.source }}</span>
+          <span class="px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700">{{ job.region | upper }}{% if job.state %} · {{ job.state }}{% endif %}</span>
+          {% if job.work_mode != 'nao_informado' %}
+          <span class="px-2 py-0.5 rounded text-xs font-medium bg-indigo-50 text-indigo-700">{{ job.work_mode }}</span>
+          {% endif %}
+          {% if job.seniority != 'nao_informado' %}
+          <span class="px-2 py-0.5 rounded text-xs font-medium bg-violet-50 text-violet-700">{{ job.seniority }}</span>
+          {% endif %}
+          {% if job.status == 'provavelmente_encerrada' %}
+          <span class="px-2 py-0.5 rounded text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">Provavelmente encerrada</span>
+          {% endif %}
+        </div>
+        <h1 class="text-2xl font-bold text-slate-900">{{ job.title }}</h1>
+        <div class="text-sm text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
+          {% if job.company %}<span class="font-semibold text-slate-800">{{ job.company }}</span>{% endif %}
+          {% if job.location %}<span>{{ job.location }}</span>{% endif %}
+          {% if job.salary %}<span class="text-emerald-700 font-semibold">{{ job.salary }}</span>{% endif %}
+        </div>
+        {% if matched_tags %}
+        <div class="flex flex-wrap items-center gap-1.5 pt-1">
+          <span class="text-xs text-slate-500">Tags que bateram:</span>
+          {% for tg in matched_tags %}
+          <span class="px-2 py-0.5 rounded-full text-xs bg-emerald-50 text-emerald-700 border border-emerald-200">{{ tg }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <div class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-center">
+          <div class="text-[10px] uppercase font-semibold text-slate-500">Score local</div>
+          <div class="text-lg font-extrabold text-slate-900">{{ job.local_score }}</div>
+        </div>
+        {% with j=job %}
+          {% include "partials/favorite_button.html" %}
+        {% endwith %}
+        <button type="button"
+          hx-post="/jobs/{{ job.id }}/tailor"
+          hx-target="#cv-tailored-panel"
+          hx-swap="outerHTML"
+          hx-indicator="#tailor-spinner"
+          class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm">
+          <span id="tailor-spinner" class="htmx-indicator w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+          <span>Adaptar CV</span>
+        </button>
+        <form method="post" action="/applications/job/{{ job.id }}">
+          <input type="hidden" name="status" value="salva" />
+          <input type="hidden" name="note" value="Vaga salva para depois" />
+          <button type="submit" class="px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold">
+            Salvar para depois
+          </button>
+        </form>
+        {% if job.apply_url or job.url %}
+        <a href="{{ job.apply_url or job.url }}" target="_blank" rel="noopener" @click="applyPrompt = true"
+          class="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm">
+          Candidatar-se ↗
+        </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Confirmação ao retornar da aba externa de candidatura -->
+    <div x-show="applyPrompt" x-cloak class="rounded-xl border border-emerald-300 bg-emerald-50 p-4 space-y-3">
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-emerald-950">Você enviou a candidatura no site original?</h3>
+          <p class="text-xs text-emerald-800">Registre abaixo para acompanhar o prazo de retorno e guardar qual versão do CV foi usada.</p>
+        </div>
+        <button type="button" @click="applyPrompt = false" class="text-emerald-700 font-bold">&times;</button>
+      </div>
+      <form method="post" action="/applications/job/{{ job.id }}" class="flex flex-wrap items-end gap-3">
+        <div>
+          <label class="block text-[11px] font-semibold text-emerald-900 mb-1">Versão do CV usada</label>
+          <select name="cv_version_id" class="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs">
+            <option value="">CV base (sem adaptação)</option>
+            {% for v in cv_versions %}
+            <option value="{{ v.id }}">Versão adaptada #{{ v.id }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="flex-1 min-w-[180px]">
+          <label class="block text-[11px] font-semibold text-emerald-900 mb-1">Observação (opcional)</label>
+          <input type="text" name="note" placeholder="Ex.: Enviada pelo portal da empresa"
+            class="w-full rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs" />
+        </div>
+        <button type="submit" name="status" value="enviada" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">
+          Sim, enviei a candidatura
+        </button>
+        <button type="submit" name="status" value="pendente_envio" class="px-3 py-2 rounded-lg border border-emerald-400 bg-white text-emerald-900 text-xs font-semibold">
+          Ainda não, salvar pendente
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Canais e Redes da Empresa (extraído sem gastar IA) -->
+  {% if company_channels and (company_channels.found or company_channels.search_links) %}
+  <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm font-bold text-slate-900">Redes Sociais &amp; Canais da Empresa</h2>
+      <span class="text-[11px] text-slate-400">Extraído localmente (0 tokens)</span>
+    </div>
+    {% if company_channels.found %}
+    <div class="space-y-1.5">
+      <div class="text-[11px] font-semibold text-slate-500 uppercase">Encontrados na descrição da vaga</div>
+      <div class="flex flex-wrap gap-2">
+        {% for ch in company_channels.found %}
+        <a href="{{ ch.url }}" target="_blank" rel="noopener"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold hover:opacity-85 {{ ch.badge_cls }}">
+          <span>{{ ch.label }}</span>
+          <span class="opacity-70">&#8599;</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    {% if company_channels.search_links %}
+    <div class="space-y-1.5">
+      <div class="text-[11px] font-semibold text-slate-500 uppercase">Atalhos para pesquisar a empresa</div>
+      <div class="flex flex-wrap gap-2">
+        {% for ch in company_channels.search_links %}
+        <a href="{{ ch.url }}" target="_blank" rel="noopener"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium hover:opacity-85 {{ ch.badge_cls }}">
+          <span>{{ ch.label }}</span>
+          <span class="opacity-70">&#8599;</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- Painel de CV Adaptado + Histórico de Versões -->
+  {% with outcome=None, versions=cv_versions, rendered_html="" %}
+    {% include "partials/cv_tailored_panel.html" %}
+  {% endwith %}
+
+  <!-- Análise da IA sob demanda (só consome tokens ao clicar, ou exibe cache se já analisada) -->
+  {% if cached_outcome %}
+    {% with outcome=cached_outcome %}
+      {% include "partials/job_analysis.html" %}
+    {% endwith %}
+  {% else %}
+  <div id="job-analysis-panel" class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="space-y-1">
+      <h2 class="text-base font-bold text-slate-900">Resumo &amp; Análise de Compatibilidade (IA)</h2>
+      <p class="text-xs text-slate-600">
+        Descrição com <strong>{{ (job.description or '') | length }} caracteres</strong>.
+        {% if ((job.description or '') | length) < 600 %}
+        Texto curto — você pode ler direto abaixo e economizar tokens, ou clicar para analisar.
+        {% else %}
+        Clique apenas se quiser resumo, requisitos atendidos, lacunas e compatibilidade via Gemini (fica em cache).
+        {% endif %}
+      </p>
+    </div>
+    <button type="button"
+      hx-get="/jobs/{{ job.id }}/analysis"
+      hx-target="#job-analysis-panel"
+      hx-swap="outerHTML"
+      hx-indicator="#analysis-spinner"
+      class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm shrink-0">
+      <span id="analysis-spinner" class="htmx-indicator w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+      <span>Analisar e resumir vaga com IA</span>
+    </button>
+  </div>
+  {% endif %}
+
+  <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+    <h2 class="text-base font-bold text-slate-900 mb-3">Descrição Completa da Vaga</h2>
+    <div class="text-sm text-slate-700 whitespace-pre-line leading-relaxed">{{ job.description or 'Sem descrição detalhada.' }}</div>
+  </div>
+</div>
+{% endblock %}

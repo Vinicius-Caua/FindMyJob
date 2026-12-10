@@ -1,0 +1,348 @@
+{% extends "base.html" %}
+{% block title %}Perfil &amp; CV Base — FindMyJob{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900">Meu Perfil &amp; Currículo Base</h1>
+      <p class="text-sm text-slate-600">Seus dados de contato ficam apenas no seu computador e nunca são enviados para a IA.</p>
+    </div>
+  </div>
+
+  {% if message %}
+  <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ message }}</div>
+  {% endif %}
+  {% if error %}
+  <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{{ error }}</div>
+  {% endif %}
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Formulário de Perfil -->
+    <form method="post" action="/profile" class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-6 space-y-5 shadow-sm">
+      <h2 class="text-lg font-semibold text-slate-900 border-b border-slate-100 pb-2">Dados de Contato &amp; Preferências</h2>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nome completo</label>
+          <input type="text" name="name" value="{{ profile.name }}" placeholder="Ex.: Maria Silva"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">E-mail</label>
+          <input type="email" name="email" value="{{ profile.email }}" placeholder="maria@email.com"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Telefone / WhatsApp</label>
+          <input type="text" name="phone" value="{{ profile.phone }}" placeholder="(11) 99999-9999"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Cidade</label>
+            <input type="text" name="city" value="{{ profile.city }}" placeholder="São Paulo"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">UF</label>
+            <input type="text" name="state" maxlength="2" value="{{ profile.state }}" placeholder="SP"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">LinkedIn <span class="font-normal text-slate-400">(opcional)</span></label>
+          <input type="text" name="linkedin" value="{{ profile.linkedin }}" placeholder="https://linkedin.com/in/..."
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">GitHub <span class="font-normal text-slate-400">(opcional)</span></label>
+          <input type="text" name="github" value="{{ profile.github }}" placeholder="https://github.com/..."
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Portfólio <span class="font-normal text-slate-400">(opcional)</span></label>
+          <input type="text" name="portfolio" value="{{ profile.portfolio }}" placeholder="https://meuportfolio.dev"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Senioridade alvo</label>
+          <select name="seniority" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-indigo-500">
+            {% for val, label in seniority_options %}
+            <option value="{{ val }}" {% if profile.seniority == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Sobre mim (resumo de objetivo e trajetória)</label>
+        <textarea name="about_me" rows="3" placeholder="Ex.: Em transição de carreira para desenvolvimento backend com Python e SQL, buscando primeira oportunidade júnior ou estágio..."
+          class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500">{{ profile.about_me }}</textarea>
+      </div>
+
+      <!-- Editor de Tags de Interesse com Autocomplete -->
+      <div x-data="tagEditor($el)" data-initial="{{ tags_interest | tojson | forceescape }}" @click.away="showSug = false" class="space-y-2 relative">
+        <label class="block text-xs font-semibold text-slate-700">Tags de interesse (somam pontos no score e guiam a busca)</label>
+        <div class="flex flex-wrap gap-1.5 min-h-[28px]">
+          <template x-for="(tag, idx) in tags" :key="idx">
+            <span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-0.5 text-xs font-medium">
+              <span x-text="tag"></span>
+              <button type="button" @click="remove(idx)" class="text-indigo-500 hover:text-indigo-900 font-bold">&times;</button>
+            </span>
+          </template>
+        </div>
+        <div class="relative flex gap-2">
+          <input type="text" x-model="input"
+            @focus="showSug = true; activeIdx = -1"
+            @input="showSug = true; activeIdx = -1"
+            @keydown.arrow-down.prevent="move(1)"
+            @keydown.arrow-up.prevent="move(-1)"
+            @keydown.escape="showSug = false"
+            @keydown.enter.prevent="onEnter()"
+            @blur="setTimeout(() => { showSug = false; add(); }, 150)"
+            placeholder="Digite para ver sugestões (ex.: PowerPoint, Python, SQL, Salesforce...)"
+            autocomplete="off"
+            class="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500" />
+          <button type="button" @click="add()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Adicionar</button>
+          <div x-show="showSug && filtered().length > 0" x-cloak
+            class="absolute left-0 right-20 top-full mt-1 z-30 bg-white border border-slate-200 rounded-lg shadow-lg max-h-48 overflow-y-auto py-1">
+            <template x-for="(sug, sIdx) in filtered()" :key="sug">
+              <button type="button"
+                @mousedown.prevent="selectSuggestion(sug)"
+                :class="sIdx === activeIdx ? 'bg-indigo-50 text-indigo-800 font-semibold' : 'text-slate-700 hover:bg-slate-50'"
+                class="w-full text-left px-3 py-1.5 text-xs flex items-center justify-between">
+                <span x-text="sug"></span>
+                <span class="text-[10px] text-slate-400">+ adicionar</span>
+              </button>
+            </template>
+          </div>
+        </div>
+        <input type="hidden" name="tags_interest" :value="tags.join(', ')" />
+      </div>
+
+      <!-- Editor de Tags a Evitar com Autocomplete -->
+      <div x-data="tagEditor($el)" data-initial="{{ tags_avoid | tojson | forceescape }}" @click.away="showSug = false" class="space-y-2 relative">
+        <label class="block text-xs font-semibold text-slate-700">Tags a evitar (subtraem pontos no score)</label>
+        <div class="flex flex-wrap gap-1.5 min-h-[28px]">
+          <template x-for="(tag, idx) in tags" :key="idx">
+            <span class="inline-flex items-center gap-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-0.5 text-xs font-medium">
+              <span x-text="tag"></span>
+              <button type="button" @click="remove(idx)" class="text-rose-500 hover:text-rose-900 font-bold">&times;</button>
+            </span>
+          </template>
+        </div>
+        <div class="relative flex gap-2">
+          <input type="text" x-model="input"
+            @focus="showSug = true; activeIdx = -1"
+            @input="showSug = true; activeIdx = -1"
+            @keydown.arrow-down.prevent="move(1)"
+            @keydown.arrow-up.prevent="move(-1)"
+            @keydown.escape="showSug = false"
+            @keydown.enter.prevent="onEnter()"
+            @blur="setTimeout(() => { showSug = false; add(); }, 150)"
+            placeholder="Digite para ver sugestões (ex.: COBOL, PHP, Presencial, Sênior...)"
+            autocomplete="off"
+            class="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:ring-2 focus:ring-rose-500" />
+          <button type="button" @click="add()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Adicionar</button>
+          <div x-show="showSug && filtered().length > 0" x-cloak
+            class="absolute left-0 right-20 top-full mt-1 z-30 bg-white border border-slate-200 rounded-lg shadow-lg max-h-48 overflow-y-auto py-1">
+            <template x-for="(sug, sIdx) in filtered()" :key="sug">
+              <button type="button"
+                @mousedown.prevent="selectSuggestion(sug)"
+                :class="sIdx === activeIdx ? 'bg-rose-50 text-rose-800 font-semibold' : 'text-slate-700 hover:bg-slate-50'"
+                class="w-full text-left px-3 py-1.5 text-xs flex items-center justify-between">
+                <span x-text="sug"></span>
+                <span class="text-[10px] text-slate-400">+ evitar</span>
+              </button>
+            </template>
+          </div>
+        </div>
+        <input type="hidden" name="tags_avoid" :value="tags.join(', ')" />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Modelos de trabalho aceitos</label>
+          <div class="flex flex-wrap gap-3">
+            {% for val, label in work_mode_options %}
+            <label class="inline-flex items-center gap-1.5 text-sm text-slate-700">
+              <input type="checkbox" name="work_modes" value="{{ val }}" {% if val in work_modes %}checked{% endif %}
+                class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+              <span>{{ label }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Locais / regiões aceitas (separados por vírgula)</label>
+          <input type="text" name="accepted_locations" value="{{ accepted_locations | join(', ') }}" placeholder="Brasil, São Paulo, Remoto, LATAM"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div class="sm:col-span-2" x-data="languageEditor($el)" data-initial="{{ languages_list | tojson | forceescape }}">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Idiomas &amp; Proficiência</label>
+          <div class="flex flex-wrap gap-1.5 min-h-[28px] mb-2">
+            <template x-for="(item, idx) in items" :key="idx">
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200 px-2.5 py-0.5 text-xs font-medium">
+                <span x-text="item.language + ' — ' + item.proficiency"></span>
+                <button type="button" @click="remove(idx)" class="text-sky-600 hover:text-sky-950 font-bold">&times;</button>
+              </span>
+            </template>
+          </div>
+          <div class="flex flex-wrap sm:flex-nowrap gap-2">
+            <input type="text" list="language-suggestions-list" x-model="langInput"
+              @keydown.enter.prevent="add()" @blur="add()"
+              placeholder="Idioma (ex.: Inglês, Espanhol)"
+              class="flex-1 min-w-[150px] rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+            <datalist id="language-suggestions-list">
+              {% for lang in language_suggestions %}
+              <option value="{{ lang }}"></option>
+              {% endfor %}
+            </datalist>
+            <select x-model="profInput" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+              {% for lvl in language_levels %}
+              <option value="{{ lvl }}">{{ lvl }}</option>
+              {% endfor %}
+            </select>
+            <button type="button" @click="add()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">
+              Adicionar idioma
+            </button>
+          </div>
+          <input type="hidden" name="languages" :value="serialized()" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Pretensão salarial (opcional)</label>
+          <input type="text" name="salary_expectation" value="{{ profile.salary_expectation or '' }}" placeholder="Ex.: R$ 3.500 - R$ 4.500"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+      </div>
+
+      <div class="pt-2 flex justify-end">
+        <button type="submit" class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm">
+          Salvar Perfil
+        </button>
+      </div>
+    </form>
+
+    <!-- Upload e Prévia Editável do CV Base (HTMX parcial para preservar dados de contato) -->
+    {% with cv_message=cv_message|default(''), cv_error=cv_error|default(''), improved_outcome=improved_outcome|default(None) %}
+      {% include "partials/profile_cv_panel.html" %}
+    {% endwith %}
+  </div>
+</div>
+
+<script id="tag-suggestions-data" type="application/json">{{ tag_suggestions | tojson }}</script>
+<script>
+  const ALL_TAG_SUGGESTIONS = (() => {
+    try {
+      return JSON.parse(document.getElementById("tag-suggestions-data")?.textContent || "[]");
+    } catch (_e) {
+      return [];
+    }
+  })();
+
+  function normSearch(str) {
+    return (str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  }
+
+  function tagEditor(el) {
+    let initial = [];
+    try {
+      const parsed = JSON.parse(el.dataset.initial || "[]");
+      if (Array.isArray(parsed)) initial = parsed;
+    } catch (_e) {
+      initial = [];
+    }
+    return {
+      tags: initial,
+      input: "",
+      showSug: false,
+      activeIdx: -1,
+      filtered() {
+        const q = normSearch(this.input);
+        const existing = new Set(this.tags.map((t) => t.toLowerCase()));
+        const pool = ALL_TAG_SUGGESTIONS.filter((s) => !existing.has(s.toLowerCase()));
+        if (!q) return pool.slice(0, 8);
+        const starts = [];
+        const contains = [];
+        for (const s of pool) {
+          const ns = normSearch(s);
+          if (ns.startsWith(q)) starts.push(s);
+          else if (ns.includes(q)) contains.push(s);
+        }
+        return starts.concat(contains).slice(0, 8);
+      },
+      move(delta) {
+        const list = this.filtered();
+        if (!list.length) return;
+        this.showSug = true;
+        this.activeIdx = (this.activeIdx + delta + list.length) % list.length;
+      },
+      onEnter() {
+        const list = this.filtered();
+        if (this.showSug && this.activeIdx >= 0 && list[this.activeIdx]) {
+          this.selectSuggestion(list[this.activeIdx]);
+          return;
+        }
+        this.add();
+      },
+      selectSuggestion(sug) {
+        if (!this.tags.some((t) => t.toLowerCase() === sug.toLowerCase())) {
+          this.tags.push(sug);
+        }
+        this.input = "";
+        this.activeIdx = -1;
+        this.showSug = false;
+      },
+      add() {
+        const raw = (this.input || "").trim();
+        if (!raw) return;
+        for (const piece of raw.split(",")) {
+          const v = piece.trim();
+          if (v && !this.tags.some((t) => t.toLowerCase() === v.toLowerCase())) {
+            this.tags.push(v);
+          }
+        }
+        this.input = "";
+        this.activeIdx = -1;
+      },
+      remove(idx) {
+        this.tags.splice(idx, 1);
+      },
+    };
+  }
+
+  function languageEditor(el) {
+    let initial = [];
+    try {
+      const parsed = JSON.parse(el.dataset.initial || "[]");
+      if (Array.isArray(parsed)) initial = parsed;
+    } catch (_e) {
+      initial = [];
+    }
+    return {
+      items: initial,
+      langInput: "",
+      profInput: "Intermediário",
+      add() {
+        const lang = (this.langInput || "").trim();
+        if (!lang) return;
+        const prof = (this.profInput || "Intermediário").trim();
+        const idx = this.items.findIndex((i) => i.language.toLowerCase() === lang.toLowerCase());
+        if (idx >= 0) {
+          this.items[idx].proficiency = prof;
+        } else {
+          this.items.push({ language: lang, proficiency: prof });
+        }
+        this.langInput = "";
+      },
+      remove(idx) {
+        this.items.splice(idx, 1);
+      },
+      serialized() {
+        return this.items.map((i) => `${i.language} (${i.proficiency})`).join(", ");
+      },
+    };
+  }
+</script>
+{% endblock %}

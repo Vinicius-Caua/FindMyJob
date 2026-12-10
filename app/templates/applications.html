@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Candidaturas — FindMyJob{% endblock %}
+
+{% block content %}
+<div x-data="{ selectedId: null }" class="space-y-5">
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900">Minhas Candidaturas</h1>
+      <p class="text-sm text-slate-600">
+        Acompanhe status, linha do tempo e anotações.
+        {% if stale_count > 0 %}
+        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 ml-1">
+          {{ stale_count }} enviada(s) há mais de 15 dias sem resposta
+        </span>
+        {% endif %}
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <a href="/applications?view=kanban&status={{ filters.status }}&q={{ filters.q | urlencode }}{% if filters.stale_only %}&stale_only=1{% endif %}"
+        class="px-3 py-1.5 rounded-lg text-xs font-semibold {% if view_mode == 'kanban' %}bg-indigo-600 text-white{% else %}bg-white border border-slate-300 text-slate-700{% endif %}">
+        Kanban
+      </a>
+      <a href="/applications?view=table&status={{ filters.status }}&q={{ filters.q | urlencode }}{% if filters.stale_only %}&stale_only=1{% endif %}"
+        class="px-3 py-1.5 rounded-lg text-xs font-semibold {% if view_mode == 'table' %}bg-indigo-600 text-white{% else %}bg-white border border-slate-300 text-slate-700{% endif %}">
+        Tabela
+      </a>
+    </div>
+  </div>
+
+  <!-- Filtros -->
+  <form method="get" action="/applications" class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-end gap-3">
+    <input type="hidden" name="view" value="{{ view_mode }}" />
+    <div class="flex-1 min-w-[200px]">
+      <label class="block text-[11px] font-semibold text-slate-600 mb-1">Buscar vaga ou empresa</label>
+      <input type="text" name="q" value="{{ filters.q }}" placeholder="Título, empresa ou anotação..."
+        class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+    </div>
+    <div>
+      <label class="block text-[11px] font-semibold text-slate-600 mb-1">Status</label>
+      <select name="status" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+        <option value="">Todos</option>
+        {% for key, label in statuses %}
+        <option value="{{ key }}" {% if filters.status == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 pb-2">
+      <input type="checkbox" name="stale_only" value="1" {% if filters.stale_only %}checked{% endif %} class="rounded border-slate-300 text-amber-600" />
+      <span>Só enviadas &gt; 15 dias sem resposta</span>
+    </label>
+    <div class="flex gap-2">
+      <a href="/applications?view={{ view_mode }}" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-600">Limpar</a>
+      <button type="submit" class="px-4 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold">Filtrar</button>
+    </div>
+  </form>
+
+  {% if view_mode == 'kanban' %}
+  <!-- Visão Kanban -->
+  <div class="flex gap-4 overflow-x-auto pb-4">
+    {% for st_key, st_label in statuses %}
+    {% set col_items = kanban.get(st_key, []) %}
+    <div class="min-w-[260px] w-72 shrink-0 bg-slate-100/80 rounded-xl border border-slate-200 p-3 flex flex-col gap-3">
+      <div class="flex items-center justify-between px-1">
+        <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wide">{{ st_label }}</h2>
+        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white text-slate-700 border border-slate-200">{{ col_items | length }}</span>
+      </div>
+      <div class="space-y-2.5">
+        {% for item in col_items %}
+        <div class="rounded-lg bg-white p-3 shadow-sm border {% if item.is_stale %}border-amber-400 ring-2 ring-amber-200 bg-amber-50/30{% else %}border-slate-200{% endif %} space-y-2">
+          {% if item.is_stale %}
+          <div class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900">
+            Sem resposta há {{ item.days_waiting }} dias
+          </div>
+          {% endif %}
+          <div>
+            <a href="/jobs/{{ item.job.id }}" class="text-sm font-bold text-slate-900 hover:text-indigo-600 leading-snug block">{{ item.job.title }}</a>
+            <div class="text-xs text-slate-500">{{ item.job.company or 'Empresa não informada' }}</div>
+          </div>
+          {% if item.cv_version %}
+          <div class="text-[11px] text-indigo-700">
+            CV usado: <a href="/cv/{{ item.cv_version.id }}" class="underline font-semibold">Versão #{{ item.cv_version.id }}</a>
+          </div>
+          {% endif %}
+          {% if item.app.next_action_date %}
+          <div class="text-[11px] text-slate-600">Próx. ação: <strong>{{ item.app.next_action_date }}</strong></div>
+          {% endif %}
+          <form method="post" action="/applications/{{ item.app.id }}/status" class="flex gap-1.5 pt-1">
+            <input type="hidden" name="view" value="kanban" />
+            <select name="status" class="flex-1 rounded border border-slate-300 text-[11px] px-1.5 py-1 bg-white">
+              {% for k, lbl in statuses %}
+              <option value="{{ k }}" {% if item.app.status == k %}selected{% endif %}>{{ lbl }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="px-2 py-1 rounded bg-slate-900 text-white text-[11px] font-semibold">Mover</button>
+          </form>
+          <button type="button" @click="selectedId = {{ item.app.id }}"
+            class="w-full text-center text-[11px] font-semibold text-indigo-600 hover:underline pt-0.5">
+            Notas &amp; Linha do tempo ({{ item.events | length }})
+          </button>
+        </div>
+        {% else %}
+        <div class="text-[11px] text-slate-400 text-center py-4">Vazio</div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <!-- Visão Tabela -->
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+    <table class="min-w-full text-xs">
+      <thead class="bg-slate-50 text-slate-600 uppercase">
+        <tr>
+          <th class="px-4 py-3 text-left">Vaga</th>
+          <th class="px-4 py-3 text-left">Status</th>
+          <th class="px-4 py-3 text-left">CV</th>
+          <th class="px-4 py-3 text-left">Envio / Dias</th>
+          <th class="px-4 py-3 text-left">Próx. Ação</th>
+          <th class="px-4 py-3 text-right">Detalhes</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for item in items %}
+        <tr class="{% if item.is_stale %}bg-amber-50/60{% endif %}">
+          <td class="px-4 py-3">
+            <a href="/jobs/{{ item.job.id }}" class="font-bold text-slate-900 hover:text-indigo-600">{{ item.job.title }}</a>
+            <div class="text-slate-500">{{ item.job.company }}</div>
+            {% if item.is_stale %}
+            <span class="inline-block mt-1 px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold text-[10px]">
+              Enviada há {{ item.days_waiting }} dias sem alteração
+            </span>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3">
+            <form method="post" action="/applications/{{ item.app.id }}/status" class="flex items-center gap-1.5">
+              <input type="hidden" name="view" value="table" />
+              <select name="status" class="rounded border border-slate-300 px-2 py-1 bg-white">
+                {% for k, lbl in statuses %}
+                <option value="{{ k }}" {% if item.app.status == k %}selected{% endif %}>{{ lbl }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="px-2 py-1 rounded bg-slate-900 text-white font-semibold">OK</button>
+            </form>
+          </td>
+          <td class="px-4 py-3">
+            {% if item.cv_version %}
+            <a href="/cv/{{ item.cv_version.id }}" class="text-indigo-600 font-semibold hover:underline">v{{ item.cv_version.id }}</a>
+            {% else %}
+            <span class="text-slate-400">Base</span>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3 text-slate-600">
+            {% if item.app.applied_at %}{{ item.app.applied_at.strftime('%d/%m/%Y') }}{% else %}-{% endif %}
+            <div class="text-[11px] text-slate-400">{{ item.days_waiting }}d no status</div>
+          </td>
+          <td class="px-4 py-3 text-slate-600">{{ item.app.next_action_date or '-' }}</td>
+          <td class="px-4 py-3 text-right">
+            <button type="button" @click="selectedId = {{ item.app.id }}" class="text-indigo-600 font-semibold hover:underline">
+              Linha do tempo ({{ item.events | length }})
+            </button>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">Nenhuma candidatura registrada ainda.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <!-- Modal de Anotações e Linha do Tempo -->
+  {% for item in items %}
+  <div x-show="selectedId === {{ item.app.id }}" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div @click.away="selectedId = null" class="bg-white rounded-xl max-w-xl w-full p-6 space-y-5 shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">{{ item.job.title }}</h2>
+          <p class="text-xs text-slate-500">{{ item.job.company }} · Status atual: <strong>{{ item.status_label }}</strong></p>
+        </div>
+        <button type="button" @click="selectedId = null" class="text-slate-400 hover:text-slate-700 font-bold text-lg">&times;</button>
+      </div>
+
+      <form method="post" action="/applications/{{ item.app.id }}/status" class="space-y-2 border-b border-slate-100 pb-4">
+        <input type="hidden" name="view" value="{{ view_mode }}" />
+        <label class="block text-xs font-semibold text-slate-700">Atualizar status com nota na linha do tempo</label>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <select name="status" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+            {% for k, lbl in statuses %}
+            <option value="{{ k }}" {% if item.app.status == k %}selected{% endif %}>{{ lbl }}</option>
+            {% endfor %}
+          </select>
+          <input type="text" name="event_note" placeholder="Ex.: Entrevista técnica marcada com RH"
+            class="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+          <button type="submit" class="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Atualizar</button>
+        </div>
+      </form>
+
+      <form method="post" action="/applications/{{ item.app.id }}/notes" class="space-y-3 border-b border-slate-100 pb-4">
+        <input type="hidden" name="view" value="{{ view_mode }}" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Data da próxima ação</label>
+          <input type="date" name="next_action_date" value="{{ item.app.next_action_date or '' }}"
+            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Anotações</label>
+          <textarea name="notes" rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">{{ item.app.notes }}</textarea>
+        </div>
+        <button type="submit" class="px-4 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold">Salvar anotações</button>
+      </form>
+
+      <div>
+        <h3 class="text-xs font-bold text-slate-700 uppercase mb-2">Linha do Tempo</h3>
+        <ol class="space-y-2 border-l-2 border-indigo-200 pl-4">
+          {% for ev in item.events %}
+          <li class="text-xs">
+            <div class="text-slate-400">{{ ev.created_at.strftime('%d/%m/%Y %H:%M') }}</div>
+            <div class="font-semibold text-slate-800">
+              {% if ev.previous_status %}{{ status_labels.get(ev.previous_status, ev.previous_status) }} &rarr; {% endif %}
+              {{ status_labels.get(ev.new_status, ev.new_status) }}
+            </div>
+            {% if ev.note %}<div class="text-slate-600">{{ ev.note }}</div>{% endif %}
+          </li>
+          {% endfor %}
+        </ol>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

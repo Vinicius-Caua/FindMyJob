@@ -1,0 +1,16 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+sqlmodel==0.0.22
+pydantic-settings==2.7.1
+jinja2==3.1.5
+python-multipart==0.0.20
+httpx==0.28.1
+beautifulsoup4==4.12.3
+selectolax==0.3.28
+apscheduler==3.11.0
+google-genai==1.5.0
+pypdf==5.1.0
+python-docx==1.1.2
+weasyprint==63.1
+markdown==3.7
+pytest==8.3.4

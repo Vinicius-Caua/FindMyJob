@@ -1,0 +1,62 @@
+<div id="cv-tailored-panel" class="space-y-4">
+  {% if outcome and outcome.error_message %}
+  <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+    {{ outcome.error_message }}
+  </div>
+  {% elif outcome and outcome.version %}
+  <div class="bg-white rounded-xl border border-emerald-200 p-5 shadow-sm space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+      <div>
+        <h3 class="text-base font-bold text-slate-900">
+          CV Adaptado (v{{ outcome.version.id }})
+        </h3>
+        <p class="text-xs text-slate-500">
+          {% if outcome.cache_hit %}Carregado do cache (0 tokens gastos){% else %}Gerado agora com IA{% endif %}
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="/cv/{{ outcome.version.id }}" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+          Abrir prévia completa
+        </a>
+        <a href="/cv/{{ outcome.version.id }}/download/pdf" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">
+          Baixar PDF
+        </a>
+        <a href="/cv/{{ outcome.version.id }}/download/docx" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold">
+          Baixar DOCX
+        </a>
+      </div>
+    </div>
+
+    {% if outcome.changes %}
+    <div class="rounded-lg bg-slate-50 border border-slate-200 p-3.5">
+      <div class="text-xs font-bold text-slate-700 uppercase mb-1.5">O que foi alterado nesta adaptação</div>
+      <ul class="list-disc pl-5 text-xs text-slate-700 space-y-1">
+        {% for ch in outcome.changes %}<li>{{ ch }}</li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <div class="border border-slate-200 rounded-lg p-4 bg-white prose-md text-sm max-h-96 overflow-y-auto">
+      {{ rendered_html | safe }}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if versions %}
+  <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+    <div class="text-xs font-bold text-slate-700 uppercase mb-2">Histórico de versões de CV para esta vaga</div>
+    <ul class="divide-y divide-slate-100 text-xs">
+      {% for v in versions %}
+      <li class="py-2 flex items-center justify-between gap-2">
+        <span class="text-slate-700">Versão #{{ v.id }} · {{ v.created_at.strftime('%d/%m/%Y %H:%M') }}</span>
+        <div class="flex gap-2">
+          <a href="/cv/{{ v.id }}" class="text-indigo-600 font-semibold hover:underline">Visualizar</a>
+          <a href="/cv/{{ v.id }}/download/pdf" class="text-rose-600 font-semibold hover:underline">PDF</a>
+          <a href="/cv/{{ v.id }}/download/docx" class="text-sky-600 font-semibold hover:underline">DOCX</a>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+</div>

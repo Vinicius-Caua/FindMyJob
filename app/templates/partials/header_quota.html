@@ -1,0 +1,181 @@
+<div
+  x-data="{
+    open: false,
+    localTarget: Date.parse('{{ quota.local_reset_iso }}'),
+    googleTarget: Date.parse('{{ quota.google_reset_iso }}'),
+    localShort: '{{ quota.local_reset_short }}',
+    localFull: '',
+    googleFull: '',
+    timer: null,
+    fmtShort(ms) {
+      const s = Math.max(0, Math.floor(ms / 1000));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
+    },
+    fmtFull(ms) {
+      const s = Math.max(0, Math.floor(ms / 1000));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = s % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+    },
+    tick() {
+      const now = Date.now();
+      this.localShort = this.fmtShort(this.localTarget - now);
+      this.localFull = this.fmtFull(this.localTarget - now);
+      this.googleFull = this.fmtFull(this.googleTarget - now);
+    },
+    init() {
+      this.tick();
+      this.timer = setInterval(() => this.tick(), 1000);
+    },
+    destroy() {
+      if (this.timer) clearInterval(this.timer);
+    }
+  }"
+  @click.away="open = false"
+  class="relative"
+>
+  <button
+    type="button"
+    @click="open = !open"
+    title="{{ quota.thermometer_message }}"
+    class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full border text-xs font-medium transition shadow-xs
+      {% if quota.status_level == 'exhausted' %}border-rose-500 bg-rose-100 text-rose-950 hover:bg-rose-200
+      {% elif quota.status_level == 'danger' %}border-rose-400 bg-rose-50 text-rose-900 hover:bg-rose-100
+      {% elif quota.status_level == 'warning' %}border-orange-300 bg-orange-50 text-orange-900 hover:bg-orange-100
+      {% elif quota.status_level == 'unconfigured' %}border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100
+      {% else %}border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:bg-emerald-100/70{% endif %}"
+  >
+    <span class="w-2 h-2 rounded-full shrink-0
+      {% if quota.status_level in ('danger', 'exhausted') %}bg-rose-600 animate-pulse
+      {% elif quota.status_level == 'warning' %}bg-orange-500
+      {% elif quota.status_level == 'unconfigured' %}bg-slate-400
+      {% else %}bg-emerald-500{% endif %}"></span>
+
+    {% if quota.status_level in ('warning', 'danger', 'exhausted') %}
+    <span class="font-bold uppercase text-[10px] tracking-tight">{{ quota.thermometer_label }} ·</span>
+    {% endif %}
+
+    <span class="font-semibold tabular-nums">
+      {{ quota.tokens_remaining_compact }} livres
+    </span>
+
+    <span class="hidden md:inline-flex items-center gap-1 text-[11px] opacity-80 tabular-nums">
+      <span>· {{ quota.calls_remaining }}/{{ quota.calls_limit }} req</span>
+      <span>· &#8635; <span x-text="localShort">{{ quota.local_reset_short }}</span></span>
+    </span>
+
+    {% if not quota.api_key_configured %}
+    <span class="hidden lg:inline px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold">
+      sem chave .env
+    </span>
+    {% endif %}
+  </button>
+
+  <!-- Popover detalhado transparente com termômetro -->
+  <div
+    x-show="open"
+    x-cloak
+    class="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl border border-slate-200 bg-white shadow-xl p-4 z-50 space-y-3.5 text-left"
+  >
+    <div class="flex items-start justify-between border-b border-slate-100 pb-2.5">
+      <div>
+        <div class="text-xs font-bold text-slate-900 uppercase tracking-wide">Cota Diária de IA</div>
+        <div class="text-[11px] text-slate-500 font-mono">{{ quota.model }}</div>
+      </div>
+      {% if quota.api_key_configured %}
+      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">Chave ativa</span>
+      {% else %}
+      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">Aguardando .env</span>
+      {% endif %}
+    </div>
+
+    <!-- Termômetro visual (Verde / Laranja / Vermelho) -->
+    <div class="rounded-lg border p-3 space-y-2
+      {% if quota.status_level in ('danger', 'exhausted') %}border-rose-300 bg-rose-50 text-rose-950
+      {% elif quota.status_level == 'warning' %}border-orange-300 bg-orange-50 text-orange-950
+      {% elif quota.status_level == 'unconfigured' %}border-slate-200 bg-slate-50 text-slate-800
+      {% else %}border-emerald-200 bg-emerald-50 text-emerald-950{% endif %}">
+      <div class="flex items-center justify-between text-xs">
+        <span class="font-bold uppercase tracking-wide">Termômetro: {{ quota.thermometer_label }}</span>
+        <span class="font-bold tabular-nums">{{ quota.min_remaining_pct }}% livre</span>
+      </div>
+      <div class="relative w-full h-2.5 rounded-full bg-gradient-to-r from-rose-500 via-orange-400 to-emerald-500">
+        <span
+          class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white border-2 border-slate-900 shadow"
+          style="left: clamp(3%, {{ quota.min_remaining_pct }}%, 97%);"
+        ></span>
+      </div>
+      <p class="text-[11px] leading-snug">{{ quota.thermometer_message }}</p>
+    </div>
+
+    <!-- Barra de Tokens -->
+    <div class="space-y-1">
+      <div class="flex items-center justify-between text-xs">
+        <span class="font-semibold text-slate-700">Restam hoje (tokens)</span>
+        <span class="font-bold tabular-nums text-slate-900">
+          {{ "{:,}".format(quota.tokens_remaining).replace(",", ".") }} / {{ "{:,}".format(quota.tokens_limit).replace(",", ".") }}
+        </span>
+      </div>
+      <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+        <div
+          class="h-full rounded-full transition-all
+            {% if quota.tokens_remaining_pct <= 20 %}bg-rose-500
+            {% elif quota.tokens_remaining_pct <= 50 %}bg-orange-500
+            {% else %}bg-emerald-500{% endif %}"
+          style="width: {{ quota.tokens_remaining_pct }}%"
+        ></div>
+      </div>
+      <div class="flex justify-between text-[11px] text-slate-500 tabular-nums">
+        <span>Usados hoje: {{ "{:,}".format(quota.tokens_used).replace(",", ".") }} ({{ quota.input_tokens_today }} in / {{ quota.output_tokens_today }} out)</span>
+        <span>{{ quota.tokens_remaining_pct }}%</span>
+      </div>
+    </div>
+
+    <!-- Barra de Chamadas -->
+    <div class="space-y-1">
+      <div class="flex items-center justify-between text-xs">
+        <span class="font-semibold text-slate-700">Chamadas reais restantes</span>
+        <span class="font-bold tabular-nums text-slate-900">{{ quota.calls_remaining }} / {{ quota.calls_limit }}</span>
+      </div>
+      <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+        <div
+          class="h-full rounded-full transition-all
+            {% if quota.calls_remaining_pct <= 20 %}bg-rose-500
+            {% elif quota.calls_remaining_pct <= 50 %}bg-orange-500
+            {% else %}bg-indigo-600{% endif %}"
+          style="width: {{ quota.calls_remaining_pct }}%"
+        ></div>
+      </div>
+      <div class="flex justify-between text-[11px] text-slate-500 tabular-nums">
+        <span>Economizadas por cache hoje: {{ quota.cache_hits_today }}</span>
+        <span>{{ quota.calls_remaining_pct }}%</span>
+      </div>
+    </div>
+
+    <!-- Tempos de Renovação -->
+    <div class="rounded-lg bg-slate-50 border border-slate-200 p-3 space-y-2 text-xs">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="font-semibold text-slate-800">Renova limite local</div>
+          <div class="text-[11px] text-slate-500">{{ quota.local_reset_display }}</div>
+        </div>
+        <div class="font-mono font-bold text-indigo-700 tabular-nums" x-text="localFull">{{ quota.local_reset_short }}</div>
+      </div>
+      <div class="border-t border-slate-200 pt-2 flex items-center justify-between">
+        <div>
+          <div class="font-semibold text-slate-800">Renova cota Google AI Studio</div>
+          <div class="text-[11px] text-slate-500">{{ quota.google_reset_display }}</div>
+        </div>
+        <div class="font-mono font-bold text-slate-700 tabular-nums" x-text="googleFull">{{ quota.google_reset_short }}</div>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between pt-1 text-xs">
+      <span class="text-[11px] text-slate-400">Cache não consome cota</span>
+      <a href="/usage" class="font-semibold text-indigo-600 hover:underline">Ver histórico detalhado &rarr;</a>
+    </div>
+  </div>
+</div>

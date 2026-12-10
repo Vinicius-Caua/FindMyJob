@@ -1,0 +1,131 @@
+<div id="jobs-list-container" class="space-y-4">
+  {% if scrape_report %}
+  <div class="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900 space-y-1">
+    <div class="font-semibold">
+      Coleta finalizada: {{ scrape_report.total_fetched }} vagas lidas · {{ scrape_report.new_jobs }} novas · {{ scrape_report.updated_jobs }} atualizadas
+      {% if scrape_report.closed_jobs %}· {{ scrape_report.closed_jobs }} marcadas como provavelmente encerradas{% endif %}
+    </div>
+    {% if scrape_report.source_stats %}
+    <div class="text-xs text-indigo-700">
+      Fontes: {% for k, v in scrape_report.source_stats.items() %}<span class="mr-2">{{ k }}: {{ v }}</span>{% endfor %}
+    </div>
+    {% endif %}
+    {% if scrape_report.errors %}
+    <div class="text-xs text-rose-700">
+      Falhas isoladas (outras fontes seguiram normalmente):
+      {% for k, err in scrape_report.errors.items() %}<span class="mr-2 font-medium">{{ k }} ({{ err[:80] }})</span>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="flex items-center justify-between text-xs text-slate-500">
+    <span>Mostrando {{ items | length }} de {{ total }} vagas</span>
+    <span>Página {{ page }} de {{ total_pages }}</span>
+  </div>
+
+  {% if not items %}
+  <div class="bg-white rounded-xl border border-slate-200 p-8 text-center space-y-2">
+    <p class="text-slate-700 font-medium">Nenhuma vaga encontrada com esses filtros.</p>
+    <p class="text-xs text-slate-500">Clique em "Atualizar agora" para coletar vagas ou ajuste os filtros acima.</p>
+  </div>
+  {% else %}
+  <div class="space-y-3">
+    {% for entry in items %}
+    {% set j = entry.job %}
+    <article class="bg-white rounded-xl border border-slate-200 p-4 hover:border-indigo-300 transition shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div class="space-y-1.5 flex-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 uppercase">
+              {{ j.source }}
+            </span>
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium
+              {% if j.region == 'brasil' %}bg-emerald-50 text-emerald-700 border border-emerald-200
+              {% elif j.region == 'latam' %}bg-amber-50 text-amber-700 border border-amber-200
+              {% else %}bg-sky-50 text-sky-700 border border-sky-200{% endif %}">
+              {{ j.region | upper }}{% if j.state %} · {{ j.state }}{% endif %}
+            </span>
+            {% if j.work_mode != 'nao_informado' %}
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-indigo-50 text-indigo-700">
+              {{ j.work_mode }}
+            </span>
+            {% endif %}
+            {% if j.seniority != 'nao_informado' %}
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-violet-50 text-violet-700">
+              {{ j.seniority }}
+            </span>
+            {% endif %}
+            {% if j.status == 'provavelmente_encerrada' %}
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+              Provavelmente encerrada
+            </span>
+            {% endif %}
+          </div>
+
+          <h2 class="text-base font-bold text-slate-900">
+            <a href="/jobs/{{ j.id }}" class="hover:text-indigo-600">{{ j.title }}</a>
+          </h2>
+
+          <div class="text-xs text-slate-600 flex flex-wrap gap-x-3 gap-y-1">
+            {% if j.company %}<span class="font-medium text-slate-800">{{ j.company }}</span>{% endif %}
+            {% if j.location %}<span>{{ j.location }}</span>{% endif %}
+            {% if j.salary %}<span class="text-emerald-700 font-medium">{{ j.salary }}</span>{% endif %}
+            {% if j.published_at %}<span>Publicada em {{ j.published_at.strftime('%d/%m/%Y') }}</span>{% endif %}
+          </div>
+
+          {% if entry.matched_tags %}
+          <div class="flex flex-wrap items-center gap-1 pt-1">
+            <span class="text-[11px] text-slate-500 mr-1">Bateram:</span>
+            {% for tg in entry.matched_tags %}
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+              {{ tg }}
+            </span>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
+          <div class="text-center px-3 py-1.5 rounded-lg border
+            {% if j.local_score >= 70 %}bg-emerald-50 border-emerald-200 text-emerald-800
+            {% elif j.local_score >= 45 %}bg-amber-50 border-amber-200 text-amber-800
+            {% else %}bg-slate-50 border-slate-200 text-slate-700{% endif %}">
+            <div class="text-[10px] uppercase font-semibold tracking-wide">Score local</div>
+            <div class="text-lg font-extrabold leading-tight">{{ j.local_score }}</div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            {% include "partials/favorite_button.html" %}
+            <a href="/jobs/{{ j.id }}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+              Abrir vaga
+            </a>
+          </div>
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  {% if total_pages > 1 %}
+  <div class="flex items-center justify-center gap-2 pt-3">
+    {% if page > 1 %}
+    <button type="button"
+      hx-get="/jobs?page={{ page - 1 }}&q={{ filters.q | urlencode }}&region={{ filters.region }}&state={{ filters.state }}&source={{ filters.source }}&work_mode={{ filters.work_mode }}&seniority={{ filters.seniority }}&tag={{ filters.tag | urlencode }}&days={{ filters.days }}&sort={{ filters.sort }}{% if filters.only_new %}&only_new=1{% endif %}{% if filters.only_favorites %}&only_favorites=1{% endif %}{% if filters.include_closed %}&include_closed=1{% endif %}"
+      hx-target="#jobs-list-container" hx-swap="outerHTML"
+      class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium hover:bg-slate-50">
+      Anterior
+    </button>
+    {% endif %}
+    <span class="text-xs text-slate-600">Página {{ page }} / {{ total_pages }}</span>
+    {% if page < total_pages %}
+    <button type="button"
+      hx-get="/jobs?page={{ page + 1 }}&q={{ filters.q | urlencode }}&region={{ filters.region }}&state={{ filters.state }}&source={{ filters.source }}&work_mode={{ filters.work_mode }}&seniority={{ filters.seniority }}&tag={{ filters.tag | urlencode }}&days={{ filters.days }}&sort={{ filters.sort }}{% if filters.only_new %}&only_new=1{% endif %}{% if filters.only_favorites %}&only_favorites=1{% endif %}{% if filters.include_closed %}&include_closed=1{% endif %}"
+      hx-target="#jobs-list-container" hx-swap="outerHTML"
+      class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium hover:bg-slate-50">
+      Próxima
+    </button>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% endif %}
+</div>

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}CV Melhorado #{{ version.id }} — FindMyJob{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <a href="/profile" class="text-xs font-semibold text-indigo-600 hover:underline">&larr; Voltar para Perfil &amp; CV</a>
+      <h1 class="text-2xl font-bold text-slate-900 mt-1">Currículo Base Melhorado #{{ version.id }}</h1>
+      <p class="text-xs text-slate-500">Alinhado às suas tags de interesse e vagas favoritadas · Layout ATS de 1 coluna.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <form method="post" action="/cv/profile/{{ version.id }}/apply-as-base">
+        <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+          Usar como novo CV Base
+        </button>
+      </form>
+      <a href="/cv/profile/{{ version.id }}/download/pdf" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">
+        Baixar PDF
+      </a>
+      <a href="/cv/profile/{{ version.id }}/download/docx" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold">
+        Baixar DOCX
+      </a>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-6 shadow-sm prose-md text-sm">
+      {{ rendered_html | safe }}
+    </div>
+
+    <div class="lg:col-span-4 space-y-4">
+      {% if changes %}
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <h2 class="text-sm font-bold text-slate-900 mb-2">Melhorias sugeridas e aplicadas</h2>
+        <ul class="list-disc pl-4 text-xs text-slate-700 space-y-1.5">
+          {% for ch in changes %}<li>{{ ch }}</li>{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <h2 class="text-sm font-bold text-slate-900 mb-2">Histórico de versões melhoradas</h2>
+        <ul class="space-y-2 text-xs">
+          {% for v in versions %}
+          <li class="flex items-center justify-between {% if v.id == version.id %}font-bold text-indigo-700{% else %}text-slate-600{% endif %}">
+            <a href="/cv/profile/{{ v.id }}" class="hover:underline">Versão #{{ v.id }} ({{ v.created_at.strftime('%d/%m %H:%M') }})</a>
+            <span class="flex gap-2">
+              <a href="/cv/profile/{{ v.id }}/download/pdf" class="text-rose-600">PDF</a>
+              <a href="/cv/profile/{{ v.id }}/download/docx" class="text-sky-600">DOCX</a>
+            </span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

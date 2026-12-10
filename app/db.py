@@ -1,0 +1,129 @@
+"""SQLite WAL engine, session management, and FTS5 initialization."""
+
+from pathlib import Path
+from typing import Generator
+
+from sqlalchemy import event, text
+from sqlalchemy.engine import Engine
+from sqlmodel import Session, SQLModel, create_engine
+
+from app.config import get_settings
+
+_engine: Engine | None = None
+
+
+def _ensure_sqlite_dir(database_url: str) -> None:
+    if database_url.startswith("sqlite:///"):
+        raw_path = database_url.replace("sqlite:///", "", 1)
+        if raw_path != ":memory:":
+            Path(raw_path).parent.mkdir(parents=True, exist_ok=True)
+
+
+def create_sqlite_engine(database_url: str | None = None) -> Engine:
+    """Create a SQLite engine configured with WAL mode, foreign keys, and busy timeout."""
+    settings = get_settings()
+    url = database_url or settings.database_url
+    _ensure_sqlite_dir(url)
+    engine = create_engine(url, connect_args={"check_same_thread": False})
+
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragmas(dbapi_connection, _connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL;")
+        cursor.execute("PRAGMA foreign_keys=ON;")
+        cursor.execute("PRAGMA busy_timeout=5000;")
+        cursor.execute("PRAGMA synchronous=NORMAL;")
+        cursor.close()
+
+    return engine
+
+
+def get_engine() -> Engine:
+    """Return singleton database engine."""
+    global _engine
+    if _engine is None:
+        _engine = create_sqlite_engine()
+    return _engine
+
+
+def set_engine(engine: Engine) -> None:
+    """Override singleton engine (used in tests)."""
+    global _engine
+    _engine = engine
+
+
+def init_db(engine: Engine | None = None) -> None:
+    """Create tables, FTS5 virtual table, and synchronization triggers."""
+    target = engine or get_engine()
+    settings = get_settings()
+    settings.data_path.mkdir(parents=True, exist_ok=True)
+    settings.uploads_path.mkdir(parents=True, exist_ok=True)
+    settings.generated_cvs_path.mkdir(parents=True, exist_ok=True)
+
+    # Ensure all models are imported before create_all
+    from app import models  # noqa: F401
+
+    SQLModel.metadata.create_all(target)
+
+    with target.begin() as conn:
+        # Idempotent schema migrations for existing SQLite databases
+        job_cols = {
+            row[1] for row in conn.execute(text("PRAGMA table_info(job);")).all()
+        }
+        if "is_favorite" not in job_cols:
+            conn.execute(text("ALTER TABLE job ADD COLUMN is_favorite BOOLEAN NOT NULL DEFAULT 0;"))
+        if "favorited_at" not in job_cols:
+            conn.execute(text("ALTER TABLE job ADD COLUMN favorited_at DATETIME;"))
+
+        conn.execute(
+            text(
+                """
+                CREATE VIRTUAL TABLE IF NOT EXISTS job_fts USING fts5(
+                    title,
+                    company,
+                    description,
+                    content='job',
+                    content_rowid='id',
+                    tokenize='unicode61 remove_diacritics 2'
+                );
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                CREATE TRIGGER IF NOT EXISTS job_ai AFTER INSERT ON job BEGIN
+                    INSERT INTO job_fts(rowid, title, company, description)
+                    VALUES (new.id, new.title, new.company, new.description);
+                END;
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                CREATE TRIGGER IF NOT EXISTS job_ad AFTER DELETE ON job BEGIN
+                    INSERT INTO job_fts(job_fts, rowid, title, company, description)
+                    VALUES ('delete', old.id, old.title, old.company, old.description);
+                END;
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                CREATE TRIGGER IF NOT EXISTS job_au AFTER UPDATE ON job BEGIN
+                    INSERT INTO job_fts(job_fts, rowid, title, company, description)
+                    VALUES ('delete', old.id, old.title, old.company, old.description);
+                    INSERT INTO job_fts(rowid, title, company, description)
+                    VALUES (new.id, new.title, new.company, new.description);
+                END;
+                """
+            )
+        )
+
+
+def get_session() -> Generator[Session, None, None]:
+    """FastAPI dependency yielding a SQLModel Session."""
+    with Session(get_engine()) as session:
+        yield session

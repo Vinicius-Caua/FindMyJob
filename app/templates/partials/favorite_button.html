@@ -1,0 +1,13 @@
+<button
+  id="fav-btn-{{ j.id }}"
+  type="button"
+  hx-post="/jobs/{{ j.id }}/favorite"
+  hx-swap="outerHTML"
+  title="{% if j.is_favorite %}Remover dos favoritos{% else %}Gostei desta vaga (ajuda a sugerir vagas parecidas e melhorar seu CV){% endif %}"
+  class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition
+    {% if j.is_favorite %}border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100
+    {% else %}border-slate-300 bg-white text-slate-600 hover:bg-slate-50{% endif %}"
+>
+  <span>{% if j.is_favorite %}&#9829;{% else %}&#9825;{% endif %}</span>
+  <span>{% if j.is_favorite %}Gostei{% else %}Favoritar{% endif %}</span>
+</button>

@@ -1,0 +1,21 @@
+[
+  {
+    "number": 101,
+    "state": "open",
+    "title": "[Remoto] Pessoa Desenvolvedora Python Júnior na Startup Legal",
+    "html_url": "https://github.com/backend-br/vagas/issues/101",
+    "created_at": "2026-12-09T15:00:00Z",
+    "labels": [{"name": "Júnior"}, {"name": "Python"}, {"name": "Remoto"}],
+    "body": "Buscamos dev Python com SQL, FastAPI e Git. Vaga remota no Brasil."
+  },
+  {
+    "number": 102,
+    "state": "open",
+    "title": "PR ignored",
+    "html_url": "https://github.com/backend-br/vagas/pull/102",
+    "created_at": "2026-12-09T16:00:00Z",
+    "labels": [],
+    "pull_request": {"url": "https://api.github.com/repos/backend-br/vagas/pulls/102"},
+    "body": "Not a job"
+  }
+]
