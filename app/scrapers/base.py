@@ -340,7 +340,8 @@ def normalize_raw_job(raw: RawJob) -> Job:
     canon_url = canonicalize_url(raw.url)
     canon_apply = canonicalize_url(raw.apply_url) or canon_url
     work_mode = detect_work_mode(raw.work_mode, f"{raw.title} {raw.location} {clean_desc[:400]}")
-    seniority = detect_seniority(raw.seniority, raw.title, clean_desc)
+    seniority_hint = (raw.seniority or "").strip()[:300]
+    seniority = detect_seniority(seniority_hint, raw.title, clean_desc)
     region, state, city = detect_region_and_location(
         location=raw.location,
         raw_region=raw.region,
@@ -365,7 +366,7 @@ def normalize_raw_job(raw: RawJob) -> Job:
         location=location_str[:160],
         work_mode=work_mode,
         seniority=seniority,
-        seniority_hint=(raw.seniority or "").strip()[:60],
+        seniority_hint=seniority_hint,
         description=clean_desc,
         salary=(raw.salary or "").strip()[:120] or None,
         published_at=raw.published_at,

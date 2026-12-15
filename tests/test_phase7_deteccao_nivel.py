@@ -163,3 +163,13 @@ def test_migration_reclassifies_all_jobs_once(tmp_path, monkeypatch):
         assert s.exec(select(Job).where(Job.title == "Desenvolvedor Jr")).one().seniority == "senior"
     engine.dispose()
     get_settings.cache_clear()
+
+
+def test_long_hint_keeps_level_across_upserts(db_session):
+    hint = "[Remoto] Desenvolvedor Backend Python na Empresa de Pagamentos Pleno"
+    assert len(hint) > 60
+    raw = _raw(title="Desenvolvedor Backend Python", seniority=hint)
+    first, is_new = job_dao.upsert_job(db_session, normalize_raw_job(raw))
+    assert is_new and first.seniority == "pleno"
+    second, is_new = job_dao.upsert_job(db_session, normalize_raw_job(raw))
+    assert not is_new and second.seniority == "pleno"
