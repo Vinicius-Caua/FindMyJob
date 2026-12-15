@@ -202,19 +202,46 @@ def detect_work_mode(raw_mode: str = "", text: str = "") -> str:
     return "nao_informado"
 
 
+_SENIORITY_WORDS = (
+    ("estagio", r"est[aá]gio|estagi[aá]rio|intern(?:ship)?|aprendiz|apprentice"),
+    ("junior", r"j[uú]nior|jr|entry[ -]level|trainee|associate|graduate|new grad"),
+    ("pleno", r"pleno|mid[ -]level|middle|mid|intermediate"),
+    ("senior", r"s[eê]nior|sr|staff|principal|lead|especialista"),
+)
+_SENIORITY_RES = [(lvl, re.compile(rf"\b(?:{words})\b")) for lvl, words in _SENIORITY_WORDS]
+_TITLE_ROMAN = {"i": "junior", "ii": "pleno", "iii": "senior"}
+_TITLE_ROMAN_RE = re.compile(r"\b(i{1,3})\W*$")
+_BODY_LEVELS = {
+    "estagio": "estagio", "estágio": "estagio", "junior": "junior", "júnior": "junior",
+    "pleno": "pleno", "mid-level": "pleno", "senior": "senior", "sênior": "senior",
+}
+_BODY_EXPLICIT_RE = re.compile(
+    r"\b(?:vaga|n[ií]vel|posi[cç][aã]o|cargo)\s+(?:de\s+)?(est[aá]gio|j[uú]nior|pleno|s[eê]nior)\b"
+    r"|\b(?:for an?|as an?|seeking an?|looking for an?)\s+(junior|mid-level|senior)\b"
+)
+_BODY_YEARS_RE = re.compile(
+    r"(\d{1,2})\s*\+?\s*(?:anos?|years?)\s+(?:de\s+|of\s+)?(?:experi[eê]ncia|experience)"
+)
+
+
 def detect_seniority(raw_sen: str = "", title: str = "", text: str = "") -> str:
-    """Detect seniority level prioritizing explicit/title clues."""
-    title_low = f"{raw_sen} {title}".lower()
-    body_low = text[:800].lower()
-    for target in (title_low, body_low):
-        if any(k in target for k in ["estágio", "estagio", "estagiário", "estagiario", "intern", "aprendiz"]):
-            return "estagio"
-        if any(k in target for k in ["júnior", "junior", " jr", "jr.", "entry level", "entry-level", "trainee"]):
-            return "junior"
-        if any(k in target for k in ["pleno", "mid-level", "mid level", "middle"]):
-            return "pleno"
-        if any(k in target for k in ["sênior", "senior", " sr", "sr.", "staff", "principal", "lead", "especialista"]):
-            return "senior"
+    """Detect seniority: level words in hint/title, then explicit phrases and years in the body."""
+    head = f"{raw_sen} {title}".lower()
+    title_low = (title or "").lower().strip()
+    roman = _TITLE_ROMAN_RE.search(title_low)
+    roman_level = _TITLE_ROMAN.get(roman.group(1)) if roman else None
+    for level, pattern in _SENIORITY_RES:
+        if pattern.search(head) or roman_level == level:
+            return level
+
+    body = (text or "")[:1500].lower()
+    explicit = _BODY_EXPLICIT_RE.search(body)
+    if explicit:
+        return _BODY_LEVELS[explicit.group(1) or explicit.group(2)]
+    years = _BODY_YEARS_RE.search(body)
+    if years:
+        n = int(years.group(1))
+        return "junior" if n <= 1 else "pleno" if n <= 4 else "senior"
     return "nao_informado"
 
 
@@ -322,6 +349,7 @@ def normalize_raw_job(raw: RawJob) -> Job:
         location=location_str[:160],
         work_mode=work_mode,
         seniority=seniority,
+        seniority_hint=(raw.seniority or "").strip()[:60],
         description=clean_desc,
         salary=(raw.salary or "").strip()[:120] or None,
         published_at=raw.published_at,

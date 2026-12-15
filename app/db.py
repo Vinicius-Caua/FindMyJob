@@ -65,6 +65,7 @@ def init_db(engine: Engine | None = None) -> None:
 
     SQLModel.metadata.create_all(target)
 
+    reclassify_needed = False
     with target.begin() as conn:
         # Idempotent schema migrations for existing SQLite databases
         job_cols = {
@@ -72,6 +73,9 @@ def init_db(engine: Engine | None = None) -> None:
         }
         if "is_favorite" not in job_cols:
             conn.execute(text("ALTER TABLE job ADD COLUMN is_favorite BOOLEAN NOT NULL DEFAULT 0;"))
+        if "seniority_hint" not in job_cols:
+            conn.execute(text("ALTER TABLE job ADD COLUMN seniority_hint TEXT NOT NULL DEFAULT '';"))
+            reclassify_needed = True
         if "favorited_at" not in job_cols:
             conn.execute(text("ALTER TABLE job ADD COLUMN favorited_at DATETIME;"))
 
@@ -140,6 +144,15 @@ def init_db(engine: Engine | None = None) -> None:
                 """
             )
         )
+
+    if reclassify_needed:
+        # Imports locais para evitar import circular; roda só quando a coluna acabou de nascer.
+        from app.services.scraper_service import reclassify_all_seniority
+        from app.services.scoring_service import rescore_all_jobs
+
+        with Session(target) as session:
+            reclassify_all_seniority(session)
+            rescore_all_jobs(session)
 
 
 def get_session() -> Generator[Session, None, None]:

@@ -11,7 +11,7 @@ from sqlmodel import Session
 from app.daos import job_dao, profile_dao
 from app.models import Job, Profile
 from app.scrapers import get_enabled_sources
-from app.scrapers.base import RawJob, create_http_client, normalize_raw_job
+from app.scrapers.base import RawJob, create_http_client, detect_seniority, normalize_raw_job
 from app.services.profile_service import parse_json_list
 from app.services.scoring_service import apply_score, get_current_taste_profile
 
@@ -72,7 +72,11 @@ def run_collection(
                     seen_ids.add(str(rj.external_id))
                     job = normalize_raw_job(rj)
                     apply_score(job, profile, taste=taste)
-                    _, is_new = job_dao.upsert_job(session, job)
+                    candidate_seniority = job.seniority
+                    saved, is_new = job_dao.upsert_job(session, job)
+                    if saved.seniority != candidate_seniority:
+                        apply_score(saved, profile, taste=taste)
+                        job_dao.save_jobs_bulk(session, [saved])
                     if is_new:
                         report.new_jobs += 1
                     else:
@@ -91,6 +95,18 @@ def run_collection(
         client.close()
 
     return report
+
+
+def reclassify_all_seniority(session: Session) -> int:
+    """Recompute seniority of every job from hint, title and description; return how many changed."""
+    changed: List[Job] = []
+    for job in job_dao.list_all_jobs(session):
+        level = detect_seniority(job.seniority_hint, job.title, job.description)
+        if level != job.seniority:
+            job.seniority = level
+            changed.append(job)
+    job_dao.save_jobs_bulk(session, changed)
+    return len(changed)
 
 
 def create_manual_job(

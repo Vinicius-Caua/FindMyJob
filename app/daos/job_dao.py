@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlmodel import Session, col, select
 
 from app.models import Job, utc_now
+from app.scrapers.base import detect_seniority
 
 
 def sanitize_fts_query(raw_query: str) -> str:
@@ -73,8 +74,8 @@ def upsert_job(session: Session, candidate: Job, now: Optional[datetime] = None)
         existing.salary = candidate.salary
     if candidate.work_mode != "nao_informado" and existing.work_mode == "nao_informado":
         existing.work_mode = candidate.work_mode
-    if candidate.seniority != "nao_informado" and existing.seniority == "nao_informado":
-        existing.seniority = candidate.seniority
+    existing.seniority_hint = candidate.seniority_hint or existing.seniority_hint
+    existing.seniority = detect_seniority(existing.seniority_hint, existing.title, existing.description)
     if candidate.state and not existing.state:
         existing.state = candidate.state
     if candidate.city and not existing.city:

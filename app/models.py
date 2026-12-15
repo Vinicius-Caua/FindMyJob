@@ -76,6 +76,7 @@ class Job(SQLModel, table=True):
     location: str = ""
     work_mode: str = Field(default="nao_informado", index=True)
     seniority: str = Field(default="nao_informado", index=True)
+    seniority_hint: str = ""
     description: str = ""
     salary: Optional[str] = None
     published_at: Optional[datetime] = Field(default=None, index=True)
