@@ -36,6 +36,15 @@ from app.scrapers.base import RawJob, detect_seniority, normalize_raw_job
     ("", "Backend Developer", "1-3 years of experience", "junior"),
     ("", "Desenvolvedor", "1 a 3 anos de experiência", "junior"),
     ("", "Desenvolvedor", "mais de 20 anos de experiência no mercado", "nao_informado"),
+    ("", "Account Manager", "", "senior"),
+    ("", "Gerente de Contas Júnior", "", "junior"),
+    ("", "Engineering Manager II", "", "senior"),
+    ("", "Head of Engineering", "", "senior"),
+    ("", "Coordenadora de TI", "", "senior"),
+    ("", "Arquiteto de Soluções", "", "senior"),
+    ("", "Solutions Architect", "", "senior"),
+    ("", "Desenvolvedor Python", "reporting to the engineering manager", "nao_informado"),
+    ("", "Headless CMS Developer", "", "nao_informado"),
 ])
 def test_detect_seniority(hint, title, body, expected):
     assert detect_seniority(hint, title, body) == expected

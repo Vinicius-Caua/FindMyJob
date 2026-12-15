@@ -212,6 +212,9 @@ _SENIORITY_RES = [(lvl, re.compile(rf"\b(?:{words})\b")) for lvl, words in _SENI
 _TITLE_ROMAN = {"i": "junior", "ii": "pleno", "iii": "senior"}
 _MID_SENIOR_RE = re.compile(r"\bmid[ -]senior\b")
 _ASSOCIATE_RE = re.compile(r"\bassociate\b")
+_MANAGEMENT_RE = re.compile(
+    r"\b(?:manager|gerente|head|director|diretor[a]?|coordenador[a]?|architect|arquiteto|arquiteta)\b"
+)
 _TITLE_ROMAN_RE = re.compile(r"\b(i{1,3})\W*$")
 _BODY_LEVELS = {
     "estagio": "estagio", "estágio": "estagio", "junior": "junior", "júnior": "junior",
@@ -238,6 +241,9 @@ def detect_seniority(raw_sen: str = "", title: str = "", text: str = "") -> str:
         if pattern.search(head):
             return level
     # Sinais fracos: só valem quando nenhuma palavra de nível casou
+    # Gestão e arquitetura (só em hint/título, nunca no corpo) contam como sênior
+    if _MANAGEMENT_RE.search(head):
+        return "senior"
     if roman_level:
         return roman_level
     if _ASSOCIATE_RE.search(head):
