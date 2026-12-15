@@ -56,3 +56,33 @@ class CareerBriefSchema(BaseModel):
     stack: List[str] = Field(max_length=20)
     historias: List[StarStory] = Field(max_length=6)
     pontos_fortes: List[str] = Field(max_length=5)
+
+
+class RecruiterMessageSchema(BaseModel):
+    """Short outreach message to a recruiter."""
+
+    assunto: str
+    mensagem: str
+
+
+class InterviewQuestion(BaseModel):
+    """Likely interview question with the best STAR story and a short script."""
+
+    pergunta: str
+    historia: str
+    roteiro: str
+
+
+class GapTalk(BaseModel):
+    """How to talk about a gap identified in the job analysis."""
+
+    lacuna: str
+    como_falar: str
+
+
+class InterviewPrepSchema(BaseModel):
+    """Interview preparation for a specific job."""
+
+    perguntas: List[InterviewQuestion] = Field(min_length=6, max_length=8)
+    lacunas: List[GapTalk] = Field(max_length=5)
+    perguntas_para_empresa: List[str] = Field(min_length=3, max_length=3)

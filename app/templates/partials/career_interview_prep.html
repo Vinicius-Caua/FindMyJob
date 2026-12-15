@@ -1,0 +1,37 @@
+<div id="career-interview-result" class="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-3">
+  {% if outcome.error_message %}
+  <div class="rounded-lg border {% if outcome.limit_reached %}border-rose-200 bg-rose-50 text-rose-800{% else %}border-amber-200 bg-amber-50 text-amber-800{% endif %} px-4 py-3 text-sm">
+    <p>{{ outcome.error_message }}</p>
+    {% if outcome.needs_api_key %}<p class="text-xs mt-1">Adicione <code>GEMINI_API_KEY=...</code> no seu <code>.env</code>.</p>{% endif %}
+  </div>
+  {% elif outcome.result %}
+  {% set r = outcome.result %}
+  <div class="flex items-center justify-between gap-2">
+    <h3 class="text-sm font-bold text-slate-800">Preparação para entrevista</h3>
+    <span class="text-[11px] text-slate-500">{% if outcome.cache_hit %}Em cache (0 tokens gastos){% else %}Gerada agora{% endif %}</span>
+  </div>
+  <ol class="list-decimal pl-5 space-y-2 text-sm text-slate-700">
+    {% for q in r.perguntas %}
+    <li>
+      <div class="font-semibold text-slate-800">{{ q.pergunta }}</div>
+      <div class="text-xs text-indigo-700">História: {{ q.historia }}</div>
+      <div class="text-xs text-slate-600">{{ q.roteiro }}</div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% if r.lacunas %}
+  <div>
+    <h4 class="text-xs font-bold text-amber-900 uppercase mb-1">Como falar das lacunas</h4>
+    <ul class="list-disc pl-5 text-xs text-slate-700 space-y-1">
+      {% for g in r.lacunas %}<li><strong>{{ g.lacuna }}:</strong> {{ g.como_falar }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  <div>
+    <h4 class="text-xs font-bold text-slate-800 uppercase mb-1">Perguntas para a empresa</h4>
+    <ul class="list-disc pl-5 text-xs text-slate-700 space-y-1">
+      {% for q in r.perguntas_para_empresa %}<li>{{ q }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+</div>

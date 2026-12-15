@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Optional
 
 from sqlmodel import Session, select
 
-from app.models import CVVersion, JobAnalysis, LLMCall, ProfileCVVersion, utc_now
+from app.models import CareerOutput, CVVersion, JobAnalysis, LLMCall, ProfileCVVersion, utc_now
 
 
 def get_cached_analysis(
@@ -200,3 +200,25 @@ def get_usage_metrics(
         "cache_hit_rate": hit_rate,
         "recent_calls": all_calls[:25],
     }
+
+
+def get_cached_career_output(
+    session: Session, job_id: int, kind: str, brief_hash: str, analysis_id: int, prompt_version: str
+) -> Optional[CareerOutput]:
+    """Return cached career action output for the exact (job, kind, brief, analysis, prompt) key."""
+    stmt = select(CareerOutput).where(
+        CareerOutput.job_id == job_id,
+        CareerOutput.kind == kind,
+        CareerOutput.brief_hash == brief_hash,
+        CareerOutput.analysis_id == analysis_id,
+        CareerOutput.prompt_version == prompt_version,
+    )
+    return session.exec(stmt).first()
+
+
+def save_career_output(session: Session, output: CareerOutput) -> CareerOutput:
+    """Persist CareerOutput record."""
+    session.add(output)
+    session.commit()
+    session.refresh(output)
+    return output

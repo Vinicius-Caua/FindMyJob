@@ -1,0 +1,20 @@
+<div id="career-recruiter-result" class="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-2">
+  {% if outcome.error_message %}
+  <div class="rounded-lg border {% if outcome.limit_reached %}border-rose-200 bg-rose-50 text-rose-800{% else %}border-amber-200 bg-amber-50 text-amber-800{% endif %} px-4 py-3 text-sm">
+    <p>{{ outcome.error_message }}</p>
+    {% if outcome.needs_api_key %}<p class="text-xs mt-1">Adicione <code>GEMINI_API_KEY=...</code> no seu <code>.env</code>.</p>{% endif %}
+  </div>
+  {% elif outcome.result %}
+  <div class="flex items-center justify-between gap-2">
+    <h3 class="text-sm font-bold text-slate-800">Mensagem para recrutador</h3>
+    <span class="text-[11px] text-slate-500">{% if outcome.cache_hit %}Em cache (0 tokens gastos){% else %}Gerada agora{% endif %}</span>
+  </div>
+  <div class="text-xs"><span class="font-semibold text-slate-600">Assunto:</span> {{ outcome.result.assunto }}</div>
+  <pre id="recruiter-message-text" class="whitespace-pre-wrap text-sm text-slate-800 font-sans">{{ outcome.result.mensagem }}</pre>
+  <button type="button"
+    onclick="navigator.clipboard.writeText(document.getElementById('recruiter-message-text').innerText)"
+    class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700">
+    Copiar mensagem
+  </button>
+  {% endif %}
+</div>

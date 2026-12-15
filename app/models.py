@@ -128,6 +128,23 @@ class JobAnalysis(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utc_now)
 
 
+class CareerOutput(SQLModel, table=True):
+    """Cached career action output (recruiter message or interview prep) for a job."""
+
+    __tablename__ = "career_output"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    job_id: int = Field(foreign_key="job.id", index=True)
+    kind: str = Field(index=True)
+    brief_hash: str = Field(index=True)
+    analysis_id: int = Field(index=True)
+    prompt_version: str
+    result_json: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    created_at: datetime = Field(default_factory=utc_now)
+
+
 class CVVersion(SQLModel, table=True):
     """Tailored CV version generated for a specific job."""
 

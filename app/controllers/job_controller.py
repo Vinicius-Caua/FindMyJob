@@ -15,7 +15,7 @@ from app.daos import job_dao, profile_dao
 from app.db import get_session
 from app.models import Job
 from app.scrapers import get_registered_sources
-from app.services import profile_service, scoring_service, scraper_service
+from app.services import career_service, profile_service, scoring_service, scraper_service
 from app.services.profile_service import parse_json_list
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -224,6 +224,8 @@ def job_detail(request: Request, job_id: int, session: Session = Depends(get_ses
             "cv_versions": cv_versions,
             "application": application,
             "has_cv_base": profile_data["cv"] is not None,
+            "job_id": job.id,
+            "career_actions_available": career_service.career_actions_available(session, job.id),
         },
     )
 
@@ -251,6 +253,32 @@ def get_job_analysis(request: Request, job_id: int, session: Session = Depends(g
     return templates.TemplateResponse(
         request=request,
         name="partials/job_analysis.html",
-        context={"job_id": job_id, "outcome": outcome},
+        context={
+            "job_id": job_id,
+            "outcome": outcome,
+            "career_actions_available": career_service.career_actions_available(session, job_id),
+        },
+        headers={"HX-Trigger": "quota-updated"},
+    )
+
+
+@router.post("/{job_id}/recruiter-message", response_class=HTMLResponse)
+def post_recruiter_message(request: Request, job_id: int, session: Session = Depends(get_session)):
+    outcome = career_service.generate_recruiter_message(session, job_id)
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/career_recruiter_message.html",
+        context={"outcome": outcome},
+        headers={"HX-Trigger": "quota-updated"},
+    )
+
+
+@router.post("/{job_id}/interview-prep", response_class=HTMLResponse)
+def post_interview_prep(request: Request, job_id: int, session: Session = Depends(get_session)):
+    outcome = career_service.generate_interview_prep(session, job_id)
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/career_interview_prep.html",
+        context={"outcome": outcome},
         headers={"HX-Trigger": "quota-updated"},
     )

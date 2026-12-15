@@ -53,7 +53,7 @@ class TailorOutcome:
             self.changes = []
 
 
-def _detect_job_language(title: str, analysis: JobAnalysisSchema) -> str:
+def detect_job_language(title: str, analysis: JobAnalysisSchema) -> str:
     sample = f"{title} {' '.join(analysis.resumo)}".lower()
     en_markers = ["engineer", "developer", "backend", "frontend", "software", "intern", "data"]
     pt_markers = ["desenvolvedor", "estágio", "estagio", "analista", "vaga", "dados", "engenheiro", "pessoa"]
@@ -213,7 +213,7 @@ def tailor_cv_for_job(
     profile = profile_dao.get_or_create_profile(session)
     compact_profile = profile_service.build_compact_profile(profile)
     sanitized_cv = profile_service.sanitize_pii(cv.markdown_text, profile)[:8000]
-    job_lang = _detect_job_language(job.title, analysis)
+    job_lang = detect_job_language(job.title, analysis)
 
     prompt_tpl = analysis_service.load_prompt(f"tailor_cv_{TAILOR_PROMPT_VERSION}.md")
     replacements = {
