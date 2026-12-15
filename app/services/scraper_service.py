@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 import hashlib
+import logging
 import re
 import threading
 from datetime import datetime
@@ -17,6 +18,8 @@ from app.scrapers import get_enabled_sources
 from app.scrapers.base import RawJob, create_http_client, detect_seniority, normalize_raw_job
 from app.services.profile_service import get_seniority_range, parse_json_list
 from app.services.scoring_service import SENIORITY_RANK, apply_score, get_current_taste_profile
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -104,6 +107,7 @@ def run_collection(
                 )
                 report.closed_jobs += closed
             except Exception as exc:
+                session.rollback()
                 report.errors[src.name] = str(exc)[:220]
     finally:
         client.close()
@@ -119,6 +123,19 @@ def is_collection_running() -> bool:
     return _collection_lock.locked()
 
 
+def _finish_run_safely(session: Session, run, report: ScrapeReport) -> None:
+    """Close the ScrapeRun row; a failure here is logged and never masks the run's own error."""
+    try:
+        session.rollback()
+        scrape_run_dao.finish_run(session, run, report)
+    except Exception:
+        logger.exception("Could not finish scrape run")
+        try:
+            session.rollback()
+        except Exception:
+            pass
+
+
 def run_collection_tracked(session: Session, trigger: str, sources_override=None) -> Optional[ScrapeReport]:
     """Run a collection logging a ScrapeRun row; return None if another one is running."""
     if not _collection_lock.acquire(blocking=False):
@@ -130,9 +147,9 @@ def run_collection_tracked(session: Session, trigger: str, sources_override=None
             report = run_collection(session, sources_override=sources_override)
         except Exception as exc:
             report.errors["_run"] = str(exc)[:220]
+            _finish_run_safely(session, run, report)
             raise
-        finally:
-            scrape_run_dao.finish_run(session, run, report)
+        _finish_run_safely(session, run, report)
         return report
     finally:
         _collection_lock.release()

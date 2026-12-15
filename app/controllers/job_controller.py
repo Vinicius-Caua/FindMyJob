@@ -1,5 +1,6 @@
 """Controller for job listing, filtering, manual collection refresh, and job detail."""
 
+import logging
 import math
 from pathlib import Path
 from typing import Dict, List
@@ -17,6 +18,8 @@ from app.models import Job
 from app.scrapers import get_registered_sources
 from app.services import career_service, profile_service, scoring_service, scraper_service
 from app.services.profile_service import parse_json_list
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / "templates"))
@@ -121,7 +124,11 @@ def _query_context(request: Request, session: Session) -> Dict:
 def list_jobs(request: Request, session: Session = Depends(get_session)):
     is_htmx = request.headers.get("HX-Request") == "true"
     if not is_htmx:
-        profile_service.register_jobs_visit(session)
+        try:
+            profile_service.register_jobs_visit(session)
+        except Exception:
+            session.rollback()
+            logger.warning("Could not register jobs visit", exc_info=True)
     ctx = _query_context(request, session)
     all_plugins = get_registered_sources()
     ctx.update(
