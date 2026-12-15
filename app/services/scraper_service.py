@@ -3,14 +3,16 @@
 from dataclasses import dataclass, field
 import hashlib
 import re
+import threading
+from datetime import datetime
 from typing import Dict, List, Optional
 from urllib.parse import quote_plus, urlparse
 
 from sqlmodel import Session
 
-from app.daos import job_dao, profile_dao
+from app.daos import job_dao, profile_dao, scrape_run_dao
 from app.config import get_settings
-from app.models import Job, Profile
+from app.models import Job, Profile, utc_now
 from app.scrapers import get_enabled_sources
 from app.scrapers.base import RawJob, create_http_client, detect_seniority, normalize_raw_job
 from app.services.profile_service import get_seniority_range, parse_json_list
@@ -107,6 +109,46 @@ def run_collection(
         client.close()
 
     return report
+
+
+_collection_lock = threading.Lock()
+
+
+def is_collection_running() -> bool:
+    """True while a tracked collection holds the lock."""
+    return _collection_lock.locked()
+
+
+def run_collection_tracked(session: Session, trigger: str, sources_override=None) -> Optional[ScrapeReport]:
+    """Run a collection logging a ScrapeRun row; return None if another one is running."""
+    if not _collection_lock.acquire(blocking=False):
+        return None
+    try:
+        run = scrape_run_dao.start_run(session, trigger)
+        report = ScrapeReport()
+        try:
+            report = run_collection(session, sources_override=sources_override)
+        except Exception as exc:
+            report.errors["_run"] = str(exc)[:220]
+            raise
+        finally:
+            scrape_run_dao.finish_run(session, run, report)
+        return report
+    finally:
+        _collection_lock.release()
+
+
+def describe_last_collection(session: Session, now: Optional[datetime] = None) -> str:
+    """Header label about the latest finished collection."""
+    if is_collection_running():
+        return "Coletando agora…"
+    run = scrape_run_dao.get_last_finished_run(session)
+    if run is None or run.finished_at is None:
+        return "Nenhuma coleta ainda"
+    minutes = max(0, int(((now or utc_now()) - run.finished_at).total_seconds() // 60))
+    if minutes < 60:
+        return f"Última coleta: há {minutes} min"
+    return f"Última coleta: há {minutes // 60} h"
 
 
 def reclassify_all_seniority(session: Session) -> int:

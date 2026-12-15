@@ -183,3 +183,18 @@ class LLMCall(SQLModel, table=True):
     latency_ms: int = 0
     error: Optional[str] = None
     created_at: datetime = Field(default_factory=utc_now, index=True)
+
+
+class ScrapeRun(SQLModel, table=True):
+    """Log row of one collection run (startup, scheduled or manual)."""
+
+    __tablename__ = "scrape_run"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    started_at: datetime = Field(default_factory=utc_now, index=True)
+    finished_at: Optional[datetime] = Field(default=None, index=True)
+    trigger: str = "manual"
+    new_jobs: int = 0
+    updated_jobs: int = 0
+    closed_jobs: int = 0
+    errors_json: str = "{}"

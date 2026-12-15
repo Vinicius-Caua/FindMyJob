@@ -11,7 +11,7 @@ from app.config import get_settings
 from app.daos import llm_dao
 from app.db import get_session
 from app.llm.gemini import GeminiClient
-from app.services import usage_service
+from app.services import scraper_service, usage_service
 
 router = APIRouter(prefix="/usage", tags=["usage"])
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / "templates"))
@@ -43,7 +43,10 @@ def header_quota_widget(request: Request, session: Session = Depends(get_session
     return templates.TemplateResponse(
         request=request,
         name="partials/header_quota.html",
-        context={"quota": quota},
+        context={
+            "quota": quota,
+            "last_collection_label": scraper_service.describe_last_collection(session),
+        },
     )
 
 

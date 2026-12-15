@@ -126,6 +126,18 @@ Acesse no seu navegador:
 
 ---
 
+## Deixar sempre ligado
+
+O `docker-compose.yml` já usa `restart: unless-stopped`, então o app volta sozinho depois de uma queda ou de reiniciar o PC, desde que o Docker também suba junto. Ao subir, o app confere a última coleta e, se ela tiver mais de 6 horas (ou nunca tiver rodado), faz uma coleta imediata.
+
+- **Windows e macOS:** no Docker Desktop, ligue "Start Docker Desktop when you sign in".
+- **Linux:** rode `sudo systemctl enable docker`.
+- Use `docker compose down` só quando quiser desligar de propósito. Com `unless-stopped`, um container parado com `docker stop` não volta sozinho.
+
+**Nota para Windows:** o SQLite em modo WAL numa pasta do Windows montada pelo Docker Desktop pode dar "database is locked" ou erro de I/O. O risco é maior porque a coleta ao subir pode gravar enquanto você navega (o `busy_timeout=5000` já ajuda). Se o erro aparecer, o plano B não exige mudar código: clone o repositório dentro do WSL2 e rode o `docker compose` de lá.
+
+---
+
 ## Como levar seus dados de um PC para outro (Backup e Migração)
 
 Todos os seus dados (banco SQLite `data/findmyjob.db`, currículos enviados e PDFs/DOCXs gerados) ficam guardados exclusivamente na pasta **`data/`** (que também é ignorada pelo Git para proteger sua privacidade).

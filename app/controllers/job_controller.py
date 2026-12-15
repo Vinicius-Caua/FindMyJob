@@ -131,9 +131,10 @@ def list_jobs(request: Request, session: Session = Depends(get_session)):
 
 @router.post("/refresh", response_class=HTMLResponse)
 def refresh_jobs(request: Request, session: Session = Depends(get_session)):
-    report = scraper_service.run_collection(session)
+    report = scraper_service.run_collection_tracked(session, "manual")
     ctx = _query_context(request, session)
     ctx["scrape_report"] = report
+    ctx["collection_busy"] = report is None
     if request.headers.get("HX-Request") == "true":
         return templates.TemplateResponse(request=request, name="partials/jobs_list.html", context=ctx)
     return RedirectResponse(url="/jobs", status_code=303)

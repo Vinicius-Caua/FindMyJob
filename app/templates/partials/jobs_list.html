@@ -1,4 +1,9 @@
 <div id="jobs-list-container" class="space-y-4">
+  {% if collection_busy %}
+  <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+    Já existe uma coleta em andamento. Tente de novo em alguns minutos.
+  </div>
+  {% endif %}
   {% if scrape_report %}
   <div class="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900 space-y-1">
     <div class="font-semibold">
