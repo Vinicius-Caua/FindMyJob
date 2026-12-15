@@ -77,12 +77,6 @@ DEFAULT_LEVER_SITES: List[str] = [
     "loadsmart",
 ]
 
-DEFAULT_SMARTRECRUITERS_COMPANIES: List[str] = [
-    "BoschGroup",
-    "Experian",
-    "NielsenIQ",
-]
-
 DEFAULT_ASHBY_BOARDS: List[str] = [
     "supabase",
     "linear",
@@ -206,7 +200,6 @@ class Settings(BaseSettings):
     adzuna_app_id: str = ""
     adzuna_app_key: str = ""
     jsearch_rapidapi_key: str = ""
-    enable_remotive: bool = False
 
     testing: bool = False
     tz: str = "America/Sao_Paulo"

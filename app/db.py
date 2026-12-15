@@ -104,6 +104,17 @@ def init_db(engine: Engine | None = None) -> None:
             )
         )
 
+        # Fontes removidas por robots.txt (fase 8): vagas abertas não podem mais ser confirmadas
+        conn.execute(
+            text(
+                """
+                UPDATE job SET status = 'provavelmente_encerrada'
+                WHERE source IN ('smartrecruiters', 'remotive') AND status = 'aberta'
+                  AND is_favorite = 0 AND id NOT IN (SELECT job_id FROM application);
+                """
+            )
+        )
+
         conn.execute(
             text(
                 """

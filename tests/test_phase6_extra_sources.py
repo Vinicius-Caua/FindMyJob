@@ -10,8 +10,6 @@ from app.scrapers.himalayas import HimalayasSource
 from app.scrapers.jobicy import JobicySource
 from app.scrapers.jsearch import JSearchSource
 from app.scrapers.lever import LeverSource
-from app.scrapers.remotive import RemotiveSource
-from app.scrapers.smartrecruiters import SmartRecruitersSource
 from app.scrapers.weworkremotely import WeWorkRemotelySource
 
 
@@ -69,26 +67,6 @@ def test_greenhouse_lever_smartrecruiters_ashby_parsers():
     assert lv_job.work_mode == "remoto"
     assert "FastAPI" in lv_job.description
 
-    # SmartRecruiters
-    sr_payload = {
-        "content": [
-            {
-                "id": "sr-1",
-                "name": "Analista de Sistemas Júnior",
-                "company": {"name": "Bosch"},
-                "location": {"city": "Campinas", "region": "SP", "remote": False},
-                "releasedDate": "2026-12-09T12:00:00Z",
-                "experienceLevel": {"label": "Entry Level"},
-                "department": {"label": "IT"},
-            }
-        ]
-    }
-    sr_raw = SmartRecruitersSource().parse_postings_json("BoschGroup", sr_payload)
-    assert len(sr_raw) == 1
-    sr_job = normalize_raw_job(sr_raw[0])
-    assert sr_job.state == "SP"
-    assert sr_job.seniority == "junior"
-
     # Ashby
     ashby_payload = {
         "jobs": [
@@ -114,17 +92,14 @@ def test_adzuna_jsearch_remote_feeds_and_config_guards(monkeypatch):
     # Unconfigured by default
     assert AdzunaSource().is_configured() is False
     assert JSearchSource().is_configured() is False
-    assert RemotiveSource().is_configured() is False
 
     monkeypatch.setenv("ADZUNA_APP_ID", "id1")
     monkeypatch.setenv("ADZUNA_APP_KEY", "key1")
     monkeypatch.setenv("JSEARCH_RAPIDAPI_KEY", "rkey1")
-    monkeypatch.setenv("ENABLE_REMOTIVE", "true")
     get_settings.cache_clear()
 
     assert AdzunaSource().is_configured() is True
     assert JSearchSource().is_configured() is True
-    assert RemotiveSource().is_configured() is True
 
     adz_raw = AdzunaSource().parse_response_json(
         {
@@ -223,23 +198,7 @@ def test_adzuna_jsearch_remote_feeds_and_config_guards(monkeypatch):
     assert len(wwr_raw) == 1
     assert wwr_raw[0].company == "Acme Corp"
 
-    rem_raw = RemotiveSource().parse_response_json(
-        {
-            "jobs": [
-                {
-                    "id": 55,
-                    "title": "Junior QA",
-                    "url": "https://remotive.com/remote-jobs/qa/55",
-                    "company_name": "QA Labs",
-                    "candidate_required_location": "Worldwide",
-                    "tags": ["QA", "Python"],
-                    "description": "Testing.",
-                }
-            ]
-        }
-    )
-    assert len(rem_raw) == 1
 
-    # Verify all 14 sources are registered in plugin registry
+    # SmartRecruiters and Remotive left the registry (robots.txt), see phase 8
     src_map = get_source_map()
-    assert len(src_map) == 14
+    assert len(src_map) == 12

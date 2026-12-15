@@ -21,14 +21,12 @@ def get_registered_sources() -> List[JobSource]:
     optional_modules = [
         ("app.scrapers.greenhouse", "GreenhouseSource"),
         ("app.scrapers.lever", "LeverSource"),
-        ("app.scrapers.smartrecruiters", "SmartRecruitersSource"),
         ("app.scrapers.ashby", "AshbySource"),
         ("app.scrapers.adzuna", "AdzunaSource"),
         ("app.scrapers.jsearch", "JSearchSource"),
         ("app.scrapers.jobicy", "JobicySource"),
         ("app.scrapers.himalayas", "HimalayasSource"),
         ("app.scrapers.weworkremotely", "WeWorkRemotelySource"),
-        ("app.scrapers.remotive", "RemotiveSource"),
     ]
     for mod_path, cls_name in optional_modules:
         try:
