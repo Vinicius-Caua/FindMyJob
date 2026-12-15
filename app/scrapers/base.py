@@ -127,7 +127,7 @@ def http_get_with_retry(
             resp = client.get(url, params=params, headers=headers)
             if resp.status_code in (429, 500, 502, 503, 504) and attempt < max_retries:
                 if not settings.testing:
-                    time.sleep(0.6 * (2 ** attempt))
+                    time.sleep(max(wait_delay, 0.6 * (2 ** attempt)))
                 continue
             resp.raise_for_status()
             return resp
@@ -135,7 +135,7 @@ def http_get_with_retry(
             last_exc = exc
             if attempt < max_retries:
                 if not settings.testing:
-                    time.sleep(0.6 * (2 ** attempt))
+                    time.sleep(max(wait_delay, 0.6 * (2 ** attempt)))
                 continue
             raise
     assert last_exc is not None

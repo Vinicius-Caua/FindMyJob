@@ -134,3 +134,39 @@ def test_run_collection_records_partial_error_and_saves_jobs(db_session):
     assert report.errors["partial"] == "x"
     assert report.new_jobs == 1
     assert job_dao.search_jobs(db_session, include_closed=True)[1] == 1
+
+
+def test_retry_backoff_is_at_least_one_second(monkeypatch):
+    import httpx
+
+    from app.config import get_settings
+    from app.scrapers import base
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "testing", False, raising=False)
+    sleeps: list[float] = []
+    monkeypatch.setattr(base.time, "sleep", lambda s: sleeps.append(s))
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        return httpx.Response(429 if calls["n"] == 1 else 200, json={})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    base.http_get_with_retry(client, "https://x.test/", delay=1.0)
+    assert calls["n"] == 2
+    assert sleeps[0] == 1.0 and sleeps[1] >= 1.0
+
+
+def test_retry_backoff_works_without_delay(monkeypatch):
+    import httpx
+
+    from app.config import get_settings
+    from app.scrapers import base
+
+    monkeypatch.setattr(get_settings(), "testing", False, raising=False)
+    sleeps: list[float] = []
+    monkeypatch.setattr(base.time, "sleep", lambda s: sleeps.append(s))
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={})))
+    base.http_get_with_retry(client, "https://x.test/", delay=0)
+    assert sleeps == []
