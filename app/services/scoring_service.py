@@ -13,7 +13,7 @@ from sqlmodel import Session
 from app.config import SCORE_WEIGHTS
 from app.daos import job_dao, profile_dao
 from app.models import Job, Profile, utc_now
-from app.services.profile_service import parse_json_list
+from app.services.profile_service import get_seniority_range, parse_json_list
 
 SENIORITY_RANK = {
     "estagio": 0,
@@ -150,18 +150,19 @@ def score_job(
     score -= min(avoid_penalty, weights["avoid_cap"])
 
     # Seniority compatibility
-    user_rank = SENIORITY_RANK.get(profile.seniority, 1)
+    sen_min, sen_max = get_seniority_range(profile)
+    min_rank = SENIORITY_RANK.get(sen_min, 1)
+    max_rank = SENIORITY_RANK.get(sen_max, 1)
     job_rank = SENIORITY_RANK.get(job.seniority)
     if job_rank is not None:
-        diff = job_rank - user_rank
-        if diff == 0 or (profile.seniority == "transicao_de_carreira" and job_rank <= 1):
-            score += weights["seniority_exact"]
-        elif diff < 0:
-            score += weights["seniority_adjacent_entry"]
-        elif diff == 1:
-            score -= weights["seniority_one_above_penalty"]
-        else:
+        if job_rank > max_rank + 1:
             score -= weights["seniority_two_plus_above_penalty"]
+        elif job_rank == max_rank + 1:
+            score -= weights["seniority_one_above_penalty"]
+        elif job_rank < min_rank:
+            score += weights["seniority_adjacent_entry"]
+        else:
+            score += weights["seniority_exact"]
 
     # Work mode compatibility
     if job.work_mode != "nao_informado" and work_modes:

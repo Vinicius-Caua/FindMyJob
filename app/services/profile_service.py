@@ -23,6 +23,24 @@ SOCIAL_URL_RE = re.compile(
 )
 
 
+VALID_SENIORITIES = ("estagio", "junior", "pleno", "senior", "transicao_de_carreira")
+_SENIORITY_ORDER = {"estagio": 0, "transicao_de_carreira": 0, "junior": 1, "pleno": 2, "senior": 3}
+
+
+def get_seniority_range(profile: Profile) -> tuple[str, str]:
+    """Return the (min, max) seniority range, falling back to the legacy single value."""
+    lo = (profile.seniority_min or "").strip()
+    hi = (profile.seniority_max or "").strip()
+    if lo not in VALID_SENIORITIES or hi not in VALID_SENIORITIES:
+        legacy = profile.seniority if profile.seniority in VALID_SENIORITIES else "junior"
+        if legacy == "transicao_de_carreira":
+            return "transicao_de_carreira", "junior"
+        return legacy, legacy
+    if _SENIORITY_ORDER[lo] > _SENIORITY_ORDER[hi]:
+        lo, hi = hi, lo
+    return lo, hi
+
+
 def parse_json_list(raw: str) -> List[str]:
     """Decode a JSON string list safely."""
     try:
@@ -104,6 +122,7 @@ def get_profile_view_data(session: Session) -> Dict[str, Any]:
         pass
     return {
         "profile": profile,
+        "seniority_range": get_seniority_range(profile),
         "tags_interest": parse_json_list(profile.tags_interest_json),
         "tags_avoid": parse_json_list(profile.tags_avoid_json),
         "work_modes": parse_json_list(profile.work_modes_json),
@@ -127,9 +146,21 @@ def update_profile_from_form(session: Session, form_data: Dict[str, Any]) -> Pro
     profile.github = _normalize_optional_url(form_data.get("github", ""))
     profile.portfolio = _normalize_optional_url(form_data.get("portfolio", ""))
 
-    seniority = str(form_data.get("seniority", "junior")).strip()
-    if seniority in {"estagio", "junior", "pleno", "senior", "transicao_de_carreira"}:
-        profile.seniority = seniority
+    lo = str(form_data.get("seniority_min", "")).strip()
+    hi = str(form_data.get("seniority_max", "")).strip()
+    if lo not in VALID_SENIORITIES and hi not in VALID_SENIORITIES:
+        legacy = str(form_data.get("seniority", "junior")).strip()
+        if legacy == "transicao_de_carreira":
+            lo, hi = "transicao_de_carreira", "junior"
+        else:
+            lo = hi = legacy
+    lo = lo if lo in VALID_SENIORITIES else hi
+    hi = hi if hi in VALID_SENIORITIES else lo
+    if lo in VALID_SENIORITIES:
+        if _SENIORITY_ORDER[lo] > _SENIORITY_ORDER[hi]:
+            lo, hi = hi, lo
+        profile.seniority_min, profile.seniority_max = lo, hi
+        profile.seniority = lo
 
     profile.about_me = str(form_data.get("about_me", "")).strip()
     profile.languages = str(form_data.get("languages", "")).strip()
@@ -195,8 +226,10 @@ def build_compact_profile(profile: Profile) -> str:
     about = sanitize_pii(profile.about_me, profile)[:600]
     city_uf = ", ".join([p for p in [profile.city, profile.state] if p]) or "Brasil"
 
+    sen_min, sen_max = get_seniority_range(profile)
+    seniority_text = sen_min if sen_min == sen_max else f"{sen_min} a {sen_max}"
     lines = [
-        f"Seniority: {profile.seniority}",
+        f"Seniority: {seniority_text}",
         f"Region/Locations accepted: {locations} (base: {city_uf})",
         f"Work modes accepted: {work_modes}",
         f"Interest tags: {tags_interest}",

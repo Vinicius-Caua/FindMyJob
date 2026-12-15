@@ -75,6 +75,25 @@ def init_db(engine: Engine | None = None) -> None:
         if "favorited_at" not in job_cols:
             conn.execute(text("ALTER TABLE job ADD COLUMN favorited_at DATETIME;"))
 
+        profile_cols = {
+            row[1] for row in conn.execute(text("PRAGMA table_info(profile);")).all()
+        }
+        for col in ("seniority_min", "seniority_max"):
+            if col not in profile_cols:
+                conn.execute(text(f"ALTER TABLE profile ADD COLUMN {col} TEXT NOT NULL DEFAULT '';"))
+        # Backfill da faixa a partir da senioridade legada (mesma regra de get_seniority_range)
+        conn.execute(
+            text(
+                """
+                UPDATE profile SET
+                    seniority_min = seniority,
+                    seniority_max = CASE WHEN seniority = 'transicao_de_carreira'
+                                         THEN 'junior' ELSE seniority END
+                WHERE seniority_min = '' AND seniority_max = '';
+                """
+            )
+        )
+
         conn.execute(
             text(
                 """

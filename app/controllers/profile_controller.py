@@ -113,6 +113,8 @@ async def update_profile(request: Request, session: Session = Depends(get_sessio
         "github": form.get("github", ""),
         "portfolio": form.get("portfolio", ""),
         "seniority": form.get("seniority", "junior"),
+        "seniority_min": form.get("seniority_min", ""),
+        "seniority_max": form.get("seniority_max", ""),
         "about_me": form.get("about_me", ""),
         "tags_interest": form.get("tags_interest", ""),
         "tags_avoid": form.get("tags_avoid", ""),

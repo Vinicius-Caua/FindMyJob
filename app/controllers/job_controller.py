@@ -31,7 +31,7 @@ def _build_linkedin_search_url(session: Session) -> str:
         "pleno": "pleno",
         "senior": "senior",
         "transicao_de_carreira": "junior",
-    }.get(profile.seniority, "")
+    }.get(profile_service.get_seniority_range(profile)[0], "")
     kw = " ".join(tags + ([sen_label] if sen_label else [])) or "desenvolvedor"
     loc = profile.city or "Brazil"
     return f"https://www.linkedin.com/jobs/search/?keywords={quote_plus(kw)}&location={quote_plus(loc)}"
