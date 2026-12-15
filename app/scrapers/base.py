@@ -15,6 +15,7 @@ import httpx
 
 from app.config import get_settings
 from app.models import Job
+from app.scrapers.robots import RobotsGuard, get_robots_guard
 
 DEFAULT_USER_AGENT = "FindMyJob/1.0 (personal-local-job-aggregator; respectful-rate-limit)"
 
@@ -107,6 +108,32 @@ def create_http_client(timeout: Optional[float] = None) -> httpx.Client:
     )
 
 
+REDIRECT_CODES = (301, 302, 303, 307, 308)
+MAX_REDIRECTS = 5
+
+
+def _get_following_redirects(
+    client: httpx.Client,
+    guard: RobotsGuard,
+    url: str,
+    headers: Optional[Dict[str, str]],
+    interval: float,
+) -> httpx.Response:
+    """GET following redirects by hand so every hop passes the robots guard."""
+    current = url
+    for hop in range(MAX_REDIRECTS + 1):
+        guard.wait_turn(current, interval)
+        resp = client.get(current, headers=headers, follow_redirects=False)
+        location = resp.headers.get("location")
+        if resp.status_code not in REDIRECT_CODES or not location:
+            return resp
+        if hop == MAX_REDIRECTS:
+            raise httpx.TooManyRedirects("Too many redirects", request=resp.request)
+        current = str(resp.url.join(location))
+        guard.check(client, current)
+    return resp
+
+
 def http_get_with_retry(
     client: httpx.Client,
     url: str,
@@ -115,27 +142,31 @@ def http_get_with_retry(
     delay: Optional[float] = None,
     max_retries: int = 2,
 ) -> httpx.Response:
-    """Execute GET request with polite delay and exponential backoff on 429/5xx."""
+    """GET obeying robots.txt and per-host pacing, with backoff on 429/5xx/network errors."""
     settings = get_settings()
     wait_delay = settings.scrape_delay_seconds if delay is None else delay
-    if wait_delay > 0 and not settings.testing:
-        time.sleep(wait_delay)
+    guard = get_robots_guard()
+    target = str(httpx.URL(url, params=params)) if params else url
+    guard.check(client, target)
 
     last_exc: Exception | None = None
     for attempt in range(max_retries + 1):
+        interval = wait_delay if attempt == 0 else max(wait_delay, 0.6 * (2 ** (attempt - 1)))
         try:
-            resp = client.get(url, params=params, headers=headers)
+            resp = _get_following_redirects(client, guard, target, headers, interval)
             if resp.status_code in (429, 500, 502, 503, 504) and attempt < max_retries:
-                if not settings.testing:
-                    time.sleep(max(wait_delay, 0.6 * (2 ** attempt)))
                 continue
             resp.raise_for_status()
             return resp
+        except httpx.HTTPStatusError as exc:
+            last_exc = exc
+            status = exc.response.status_code
+            if attempt < max_retries and (status == 429 or status >= 500):
+                continue
+            raise
         except httpx.HTTPError as exc:
             last_exc = exc
             if attempt < max_retries:
-                if not settings.testing:
-                    time.sleep(max(wait_delay, 0.6 * (2 ** attempt)))
                 continue
             raise
     assert last_exc is not None
@@ -320,6 +351,8 @@ def parse_iso_datetime(val: object) -> Optional[datetime]:
         ts = val / 1000.0 if val > 1e12 else float(val)
         return datetime.fromtimestamp(ts, tz=timezone.utc).replace(tzinfo=None)
     raw = str(val).strip()
+    if raw.endswith(" UTC"):
+        raw = raw[:-4] + "+00:00"
     try:
         dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
         if dt.tzinfo is not None:

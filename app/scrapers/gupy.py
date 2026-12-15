@@ -9,6 +9,7 @@ from urllib.parse import quote
 import httpx
 
 from app.config import get_settings
+from app.scrapers.robots import RobotsDisallowed
 from app.scrapers.base import JobSource, RawJob, create_http_client, http_get_with_retry, parse_iso_datetime
 
 logger = logging.getLogger(__name__)
@@ -96,7 +97,7 @@ class GupySource(JobSource):
                         url = f"{url}&page={page}"
                     try:
                         resp = http_get_with_retry(http, url, delay=delay)
-                    except httpx.HTTPError as exc:
+                    except (httpx.HTTPError, RobotsDisallowed) as exc:
                         self.last_error = f"Gupy interrompida em '{term}': {exc}"[:220]
                         logger.warning(self.last_error)
                         blocked = True

@@ -12,6 +12,16 @@ from app.config import get_settings
 from app.db import create_sqlite_engine, init_db, set_engine
 
 
+@pytest.fixture(autouse=True)
+def _allow_all_robots() -> Generator[None, None, None]:
+    """Tests never fetch real robots.txt: default guard allows everything (4xx)."""
+    from app.scrapers.robots import RobotsGuard, set_robots_guard
+
+    set_robots_guard(RobotsGuard(fetch=lambda client, url: (404, "")))
+    yield
+    set_robots_guard(None)
+
+
 @pytest.fixture()
 def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[Path, None, None]:
     """Configure isolated temp data dir and SQLite DB for every test."""
