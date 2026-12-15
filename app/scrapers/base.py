@@ -203,13 +203,15 @@ def detect_work_mode(raw_mode: str = "", text: str = "") -> str:
 
 
 _SENIORITY_WORDS = (
-    ("estagio", r"est[aá]gio|estagi[aá]rio|intern(?:ship)?|aprendiz|apprentice"),
-    ("junior", r"j[uú]nior|jr|entry[ -]level|trainee|associate|graduate|new grad"),
+    ("estagio", r"est[aá]gios?|estagi[aá]ri[oa]s?|intern(?:ship)?s?|aprendiz(?:es)?|apprentices?"),
+    ("junior", r"j[uú]nior|j[uú]niores|jr|entry[ -]level|trainees?|graduates?|new grad"),
     ("pleno", r"pleno|mid[ -]level|middle|mid|intermediate"),
     ("senior", r"s[eê]nior|sr|staff|principal|lead|especialista"),
 )
 _SENIORITY_RES = [(lvl, re.compile(rf"\b(?:{words})\b")) for lvl, words in _SENIORITY_WORDS]
 _TITLE_ROMAN = {"i": "junior", "ii": "pleno", "iii": "senior"}
+_MID_SENIOR_RE = re.compile(r"\bmid[ -]senior\b")
+_ASSOCIATE_RE = re.compile(r"\bassociate\b")
 _TITLE_ROMAN_RE = re.compile(r"\b(i{1,3})\W*$")
 _BODY_LEVELS = {
     "estagio": "estagio", "estágio": "estagio", "junior": "junior", "júnior": "junior",
@@ -220,7 +222,7 @@ _BODY_EXPLICIT_RE = re.compile(
     r"|\b(?:for an?|as an?|seeking an?|looking for an?)\s+(junior|mid-level|senior)\b"
 )
 _BODY_YEARS_RE = re.compile(
-    r"(\d{1,2})\s*\+?\s*(?:anos?|years?)\s+(?:de\s+|of\s+)?(?:experi[eê]ncia|experience)"
+    r"(\d{1,2})(?:\s*(?:-|–|a|to)\s*\d{1,2})?\s*\+?\s*(?:anos?|years?)\s+(?:de\s+|of\s+)?(?:experi[eê]ncia|experience)"
 )
 
 
@@ -230,17 +232,25 @@ def detect_seniority(raw_sen: str = "", title: str = "", text: str = "") -> str:
     title_low = (title or "").lower().strip()
     roman = _TITLE_ROMAN_RE.search(title_low)
     roman_level = _TITLE_ROMAN.get(roman.group(1)) if roman else None
+    if _MID_SENIOR_RE.search(head):
+        return "senior"
     for level, pattern in _SENIORITY_RES:
-        if pattern.search(head) or roman_level == level:
+        if pattern.search(head):
             return level
+    # Sinais fracos: só valem quando nenhuma palavra de nível casou
+    if roman_level:
+        return roman_level
+    if _ASSOCIATE_RE.search(head):
+        return "junior"
 
     body = (text or "")[:1500].lower()
     explicit = _BODY_EXPLICIT_RE.search(body)
     if explicit:
         return _BODY_LEVELS[explicit.group(1) or explicit.group(2)]
-    years = _BODY_YEARS_RE.search(body)
-    if years:
+    for years in _BODY_YEARS_RE.finditer(body):
         n = int(years.group(1))
+        if n > 15:  # histórico da empresa, não requisito
+            continue
         return "junior" if n <= 1 else "pleno" if n <= 4 else "senior"
     return "nao_informado"
 
