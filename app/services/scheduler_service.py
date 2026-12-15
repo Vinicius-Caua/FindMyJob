@@ -47,12 +47,20 @@ def _startup_scrape_job() -> None:
     _scrape_job("startup")
 
 
+def _build_scheduler(tz) -> BackgroundScheduler:
+    """Scheduler tolerant to the PC sleeping: late runs fire within 1 h and pile-ups coalesce."""
+    return BackgroundScheduler(
+        job_defaults={"misfire_grace_time": 3600, "coalesce": True},
+        timezone=tz,
+    )
+
+
 def start_scheduler() -> Optional[BackgroundScheduler]:
     """Start periodic scraping scheduler unless disabled in tests."""
     settings = get_settings()
     if settings.testing or settings.scrape_interval_hours <= 0:
         return None
-    scheduler = BackgroundScheduler(timezone=settings.tz)
+    scheduler = _build_scheduler(settings.tz)
     scheduler.add_job(
         _scheduled_scrape_job,
         "interval",

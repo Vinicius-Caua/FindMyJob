@@ -198,3 +198,11 @@ def test_jobs_page_survives_visit_registration_failure(client, monkeypatch):
 
     monkeypatch.setattr(profile_service, "register_jobs_visit", _boom)
     assert client.get("/jobs").status_code == 200
+
+
+def test_scheduler_tolerates_sleeping_pc():
+    from app.services.scheduler_service import _build_scheduler
+
+    sched = _build_scheduler("America/Sao_Paulo")
+    assert sched._job_defaults["misfire_grace_time"] == 3600
+    assert sched._job_defaults["coalesce"] is True
