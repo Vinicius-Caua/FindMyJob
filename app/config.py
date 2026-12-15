@@ -199,6 +199,9 @@ class Settings(BaseSettings):
     scrape_timeout_seconds: float = 15.0
     scrape_delay_seconds: float = 0.4
     github_token: str = ""
+    gupy_max_queries: int = 8
+    gupy_max_pages: int = 5
+    gupy_delay_seconds: float = 1.0
 
     adzuna_app_id: str = ""
     adzuna_app_key: str = ""

@@ -7,6 +7,7 @@ from urllib.parse import quote
 
 import httpx
 
+from app.config import get_settings
 from app.scrapers.base import JobSource, RawJob, create_http_client, http_get_with_retry, parse_iso_datetime
 
 NEXT_DATA_RE = re.compile(r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
@@ -26,9 +27,10 @@ class GupySource(JobSource):
     label = "Gupy"
     is_full_board = False
 
-    def __init__(self, max_pages: int = 2, max_queries: int = 3):
-        self.max_pages = max_pages
-        self.max_queries = max_queries
+    def __init__(self, max_pages: Optional[int] = None, max_queries: Optional[int] = None):
+        settings = get_settings()
+        self.max_pages = settings.gupy_max_pages if max_pages is None else max_pages
+        self.max_queries = settings.gupy_max_queries if max_queries is None else max_queries
 
     def parse_search_html(self, html_text: str) -> tuple[List[RawJob], int]:
         """Parse Gupy search SSR HTML into RawJob list and total count."""
@@ -76,14 +78,22 @@ class GupySource(JobSource):
         http = client or create_http_client()
         collected: List[RawJob] = []
         seen_ids: set[str] = set()
+        delay = get_settings().gupy_delay_seconds
+        blocked = False
         try:
             for term in search_terms:
+                if blocked:
+                    break
                 encoded = quote(term.strip())
                 for page in range(1, self.max_pages + 1):
                     url = f"https://portal.gupy.io/job-search/term={encoded}"
                     if page > 1:
                         url = f"{url}&page={page}"
-                    resp = http_get_with_retry(http, url)
+                    try:
+                        resp = http_get_with_retry(http, url, delay=delay)
+                    except httpx.HTTPError:
+                        blocked = True
+                        break
                     page_jobs, total = self.parse_search_html(resp.text)
                     for rj in page_jobs:
                         if rj.external_id not in seen_ids:

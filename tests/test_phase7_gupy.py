@@ -1,0 +1,95 @@
+"""Fase 7: Gupy com mais termos, mais páginas e pausa de 1 s."""
+
+import json
+from types import SimpleNamespace
+
+import httpx
+import pytest
+
+from app.models import Profile
+from app.scrapers import gupy as gupy_module
+from app.scrapers.gupy import GupySource
+from app.services.scraper_service import derive_queries
+
+
+def _html(start: int, count: int = 12, total: int = 999) -> str:
+    items = [
+        {"id": start + i, "name": f"Vaga {start + i}", "jobUrl": f"https://x.gupy.io/{start + i}"}
+        for i in range(count)
+    ]
+    data = {"props": {"pageProps": {"initialJobList": {"data": items, "pagination": {"total": total}}}}}
+    return f'<html><script id="__NEXT_DATA__" type="application/json">{json.dumps(data)}</script></html>'
+
+
+def _profile(lo: str, hi: str, tags=None) -> Profile:
+    return Profile(
+        seniority=lo,
+        seniority_min=lo,
+        seniority_max=hi,
+        tags_interest_json=json.dumps(tags or []),
+    )
+
+
+def test_derive_queries_uses_8_tags_and_one_base_per_level():
+    tags = [f"tag{i}" for i in range(10)]
+    p = _profile("junior", "pleno", tags)
+    assert derive_queries(p) == tags[:8] + ["desenvolvedor júnior", "desenvolvedor pleno"]
+
+
+def test_derive_queries_ranges_edge_cases():
+    assert derive_queries(_profile("transicao_de_carreira", "junior")) == ["desenvolvedor júnior"]
+    assert derive_queries(_profile("estagio", "junior")) == ["estágio tecnologia", "desenvolvedor júnior"]
+    assert derive_queries(_profile("junior", "senior", ["desenvolvedor júnior"])) == [
+        "desenvolvedor júnior",
+        "desenvolvedor pleno",
+        "desenvolvedor sênior",
+    ]
+
+
+def test_gupy_fetch_respects_limits_and_delay(monkeypatch):
+    calls = []
+
+    def fake_get(client, url, params=None, headers=None, delay=None, max_retries=2):
+        calls.append((url, delay))
+        return SimpleNamespace(text=_html(len(calls) * 100))
+
+    monkeypatch.setattr(gupy_module, "http_get_with_retry", fake_get)
+    GupySource().fetch([f"t{i}" for i in range(10)], client=SimpleNamespace())
+    assert len(calls) == 8 * 5
+    assert all(d == 1.0 for _, d in calls)
+
+
+def test_gupy_blocked_page_stops_term_and_continues(monkeypatch):
+    urls = []
+
+    def fake_get(client, url, params=None, headers=None, delay=None, max_retries=2):
+        urls.append(url)
+        if url.endswith("term=a&page=2"):
+            return SimpleNamespace(text="<html>blocked</html>")
+        return SimpleNamespace(text=_html(len(urls) * 100))
+
+    monkeypatch.setattr(gupy_module, "http_get_with_retry", fake_get)
+    GupySource(max_pages=3, max_queries=2).fetch(["a", "b"], client=SimpleNamespace())
+    base = "https://portal.gupy.io/job-search/term="
+    assert urls == [
+        f"{base}a",
+        f"{base}a&page=2",
+        f"{base}b",
+        f"{base}b&page=2",
+        f"{base}b&page=3",
+    ]
+
+
+def test_gupy_http_error_stops_everything_and_keeps_jobs(monkeypatch):
+    urls = []
+
+    def fake_get(client, url, params=None, headers=None, delay=None, max_retries=2):
+        urls.append(url)
+        if len(urls) == 1:
+            return SimpleNamespace(text=_html(1, 12, total=12))
+        raise httpx.HTTPStatusError("403", request=httpx.Request("GET", url), response=httpx.Response(403))
+
+    monkeypatch.setattr(gupy_module, "http_get_with_retry", fake_get)
+    jobs = GupySource().fetch(["a", "b", "c"], client=SimpleNamespace())
+    assert len(jobs) == 12
+    assert len(urls) == 2

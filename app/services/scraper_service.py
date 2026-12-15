@@ -12,8 +12,8 @@ from app.daos import job_dao, profile_dao
 from app.models import Job, Profile
 from app.scrapers import get_enabled_sources
 from app.scrapers.base import RawJob, create_http_client, detect_seniority, normalize_raw_job
-from app.services.profile_service import parse_json_list
-from app.services.scoring_service import apply_score, get_current_taste_profile
+from app.services.profile_service import get_seniority_range, parse_json_list
+from app.services.scoring_service import SENIORITY_RANK, apply_score, get_current_taste_profile
 
 
 @dataclass
@@ -38,12 +38,17 @@ def derive_queries(profile: Profile) -> List[str]:
         "senior": "desenvolvedor sênior",
         "transicao_de_carreira": "desenvolvedor júnior",
     }
-    queries: List[str] = []
-    for tag in tags[:5]:
-        queries.append(tag)
-    base_q = seniority_map.get(profile.seniority, "desenvolvedor")
-    if base_q not in queries:
-        queries.append(base_q)
+    sen_min, sen_max = get_seniority_range(profile)
+    min_rank = SENIORITY_RANK.get(sen_min, 1)
+    max_rank = SENIORITY_RANK.get(sen_max, 1)
+    queries: List[str] = list(tags[:8])
+    for level in ("estagio", "junior", "pleno", "senior"):
+        if level == "estagio" and sen_min == "transicao_de_carreira":
+            continue
+        if min_rank <= SENIORITY_RANK[level] <= max_rank:
+            base_q = seniority_map[level]
+            if base_q not in queries:
+                queries.append(base_q)
     return queries or ["desenvolvedor"]
 
 
