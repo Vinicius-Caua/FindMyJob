@@ -77,6 +77,17 @@ class RawJob:
     tags: List[str] = field(default_factory=list)
 
 
+@dataclass
+class BoardResult:
+    """Outcome of reading one company board: ok, vazio, erro or robots."""
+
+    slug: str
+    status: str
+    total: int = 0
+    kept: int = 0
+    error: str = ""
+
+
 class JobSource(ABC):
     """Plugin interface that every job scraper/API source must implement."""
 

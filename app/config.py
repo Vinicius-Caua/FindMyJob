@@ -38,6 +38,7 @@ DEFAULT_GITHUB_REPOS: List[str] = [
     "dotnetdevbr/vagas",
     "qa-brasil/vagas",
     "androiddevbr/vagas",
+    "CocoaHeadsBrasil/vagas",
 ]
 
 DEFAULT_GREENHOUSE_BOARDS: List[str] = [
@@ -53,6 +54,10 @@ DEFAULT_GREENHOUSE_BOARDS: List[str] = [
     "wildlifestudios",
     "rdstation",
     "brex",
+    "btgpactual",
+    "clara",
+    "jusbrasil",
+    "incognia",
     # Global big tech with BR / remote-BR openings
     "stripe",
     "gitlab",
@@ -75,6 +80,8 @@ DEFAULT_LEVER_SITES: List[str] = [
     "flashapp",
     "kavak",
     "loadsmart",
+    "swile",
+    "starkbank",
 ]
 
 DEFAULT_ASHBY_BOARDS: List[str] = [
@@ -88,7 +95,18 @@ DEFAULT_ASHBY_BOARDS: List[str] = [
     "ramp",
     "vanta",
     "belvo",
+    "nubank",
 ]
+
+ATS_NAMES = ("greenhouse", "lever", "ashby", "workable", "recruitee")
+
+DEFAULT_COMPANY_BOARDS: Dict[str, List[str]] = {
+    "greenhouse": DEFAULT_GREENHOUSE_BOARDS,
+    "lever": DEFAULT_LEVER_SITES,
+    "ashby": DEFAULT_ASHBY_BOARDS,
+    "workable": [],
+    "recruitee": [],
+}
 
 SENIORITY_OPTIONS = [
     ("estagio", "Estágio"),

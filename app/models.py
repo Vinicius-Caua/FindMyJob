@@ -220,3 +220,21 @@ class ScrapeRun(SQLModel, table=True):
     updated_jobs: int = 0
     closed_jobs: int = 0
     errors_json: str = "{}"
+
+
+class CompanyBoard(SQLModel, table=True):
+    """Company board on a recruiting system (ATS) read by the collection."""
+
+    __tablename__ = "company_board"
+    __table_args__ = (UniqueConstraint("ats", "slug", name="uq_company_board_ats_slug"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    ats: str = Field(index=True)
+    slug: str
+    enabled: bool = True
+    origin: str = "padrao"
+    last_status: str = ""
+    last_error: str = ""
+    last_total: int = 0
+    last_kept: int = 0
+    last_checked_at: Optional[datetime] = None

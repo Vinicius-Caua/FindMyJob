@@ -162,6 +162,12 @@ def init_db(engine: Engine | None = None) -> None:
             )
         )
 
+    from app.config import DEFAULT_COMPANY_BOARDS
+    from app.daos import company_board_dao
+
+    with Session(target) as session:
+        company_board_dao.seed_defaults(session, DEFAULT_COMPANY_BOARDS)
+
     if reclassify_needed:
         # Imports locais para evitar import circular; roda só quando a coluna acabou de nascer.
         from app.services.scraper_service import reclassify_all_seniority
