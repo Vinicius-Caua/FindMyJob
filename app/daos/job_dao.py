@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import re
 from typing import Dict, List, Optional, Set, Tuple
 
-from sqlalchemy import text
+from sqlalchemy import func, text
 from sqlmodel import Session, col, select
 
 from app.models import Job, utc_now
@@ -257,3 +257,9 @@ def get_filter_facets(session: Session) -> Dict[str, List[str]]:
     states = sorted({row[1] for row in jobs if row[1]})
     regions = sorted({row[2] for row in jobs if row[2]})
     return {"sources": sources, "states": states, "regions": regions}
+
+
+def count_open_by_source(session: Session) -> Dict[str, int]:
+    """Open jobs per source in one GROUP BY query."""
+    stmt = select(Job.source, func.count()).where(Job.status == "aberta").group_by(Job.source)
+    return {source: int(n) for source, n in session.exec(stmt).all()}

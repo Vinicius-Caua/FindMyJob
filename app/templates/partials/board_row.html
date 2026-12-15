@@ -1,0 +1,14 @@
+<tr id="board-{{ board.id }}" class="border-t border-slate-100 {% if not board.enabled %}opacity-60{% endif %}">
+  <td class="py-1.5 pr-3 font-mono text-xs">{{ board.slug }}{% if board.origin == 'usuario' %} <span class="text-indigo-600">(sua)</span>{% endif %}</td>
+  <td class="py-1.5 pr-3 text-xs">{{ board.last_status or '—' }}{% if board.last_error %} <span class="text-rose-700">{{ board.last_error[:80] }}</span>{% endif %}</td>
+  <td class="py-1.5 pr-3 text-xs tabular-nums">{{ board.last_kept }}/{{ board.last_total }}</td>
+  <td class="py-1.5 pr-3 text-xs text-slate-500">{% if board.last_checked_at %}{{ board.last_checked_at.strftime('%d/%m %H:%M') }}{% endif %}</td>
+  <td class="py-1.5 text-right whitespace-nowrap">
+    <button class="px-2 py-0.5 rounded border border-slate-300 text-xs" hx-post="/sources/boards/{{ board.id }}/toggle"
+            hx-target="#board-{{ board.id }}" hx-swap="outerHTML">{% if board.enabled %}Desligar{% else %}Ligar{% endif %}</button>
+    {% if board.origin == 'usuario' %}
+    <button class="px-2 py-0.5 rounded border border-rose-300 text-rose-700 text-xs" hx-post="/sources/boards/{{ board.id }}/delete"
+            hx-target="#board-{{ board.id }}" hx-swap="outerHTML">Remover</button>
+    {% endif %}
+  </td>
+</tr>

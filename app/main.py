@@ -47,6 +47,7 @@ def create_app() -> FastAPI:
         "cv_controller",
         "application_controller",
         "usage_controller",
+        "sources_controller",
     ]:
         try:
             mod = __import__(f"app.controllers.{mod_name}", fromlist=["router"])
