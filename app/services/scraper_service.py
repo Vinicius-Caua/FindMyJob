@@ -73,6 +73,9 @@ def run_collection(
         for src in sources:
             try:
                 raw_jobs = src.fetch(queries, client=client)
+                partial = getattr(src, "last_error", "")
+                if partial:
+                    report.errors[src.name] = partial
                 report.source_stats[src.name] = len(raw_jobs)
                 report.total_fetched += len(raw_jobs)
 

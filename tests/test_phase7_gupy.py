@@ -95,6 +95,42 @@ def test_gupy_http_error_stops_everything_and_keeps_jobs(monkeypatch):
         raise httpx.HTTPStatusError("403", request=httpx.Request("GET", url), response=httpx.Response(403))
 
     monkeypatch.setattr(gupy_module, "http_get_with_retry", fake_get)
-    jobs = GupySource().fetch(["a", "b", "c"], client=SimpleNamespace())
+    source = GupySource()
+    jobs = source.fetch(["a", "b", "c"], client=SimpleNamespace())
     assert len(jobs) == 12
     assert len(urls) == 2
+    assert "Gupy interrompida em 'b'" in source.last_error
+
+
+def test_gupy_first_request_error_returns_empty_with_last_error(monkeypatch):
+    urls = []
+
+    def fake_get(client, url, params=None, headers=None, delay=None, max_retries=2):
+        urls.append(url)
+        raise httpx.HTTPStatusError("429", request=httpx.Request("GET", url), response=httpx.Response(429))
+
+    monkeypatch.setattr(gupy_module, "http_get_with_retry", fake_get)
+    source = GupySource()
+    assert source.fetch(["a", "b"], client=SimpleNamespace()) == []
+    assert len(urls) == 1
+    assert source.last_error
+
+
+def test_run_collection_records_partial_error_and_saves_jobs(db_session):
+    from app.daos import job_dao
+    from app.scrapers.base import RawJob
+    from app.services import scraper_service
+
+    class _PartialSource:
+        name = "partial"
+        label = "Partial"
+        is_full_board = False
+        last_error = "x"
+
+        def fetch(self, queries, client=None):
+            return [RawJob(source="partial", external_id="1", url="https://e.com/1", title="Dev Python", company="C")]
+
+    report = scraper_service.run_collection(db_session, sources_override=[_PartialSource()])
+    assert report.errors["partial"] == "x"
+    assert report.new_jobs == 1
+    assert job_dao.search_jobs(db_session, include_closed=True)[1] == 1

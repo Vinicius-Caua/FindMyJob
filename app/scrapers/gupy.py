@@ -1,6 +1,7 @@
 """Gupy job source plugin via portal.gupy.io SSR __NEXT_DATA__."""
 
 import json
+import logging
 import re
 from typing import List, Optional
 from urllib.parse import quote
@@ -9,6 +10,8 @@ import httpx
 
 from app.config import get_settings
 from app.scrapers.base import JobSource, RawJob, create_http_client, http_get_with_retry, parse_iso_datetime
+
+logger = logging.getLogger(__name__)
 
 NEXT_DATA_RE = re.compile(r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
 
@@ -31,6 +34,7 @@ class GupySource(JobSource):
         settings = get_settings()
         self.max_pages = settings.gupy_max_pages if max_pages is None else max_pages
         self.max_queries = settings.gupy_max_queries if max_queries is None else max_queries
+        self.last_error = ""
 
     def parse_search_html(self, html_text: str) -> tuple[List[RawJob], int]:
         """Parse Gupy search SSR HTML into RawJob list and total count."""
@@ -73,6 +77,7 @@ class GupySource(JobSource):
         return jobs, total
 
     def fetch(self, queries: List[str], client: Optional[httpx.Client] = None) -> List[RawJob]:
+        self.last_error = ""
         search_terms = [q for q in queries if q.strip()][: self.max_queries] or ["desenvolvedor"]
         own_client = client is None
         http = client or create_http_client()
@@ -91,7 +96,9 @@ class GupySource(JobSource):
                         url = f"{url}&page={page}"
                     try:
                         resp = http_get_with_retry(http, url, delay=delay)
-                    except httpx.HTTPError:
+                    except httpx.HTTPError as exc:
+                        self.last_error = f"Gupy interrompida em '{term}': {exc}"[:220]
+                        logger.warning(self.last_error)
                         blocked = True
                         break
                     page_jobs, total = self.parse_search_html(resp.text)
