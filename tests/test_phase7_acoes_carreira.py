@@ -213,3 +213,15 @@ def test_action_schemas_compile_with_google_genai():
     client = Client(api_key="test-key")
     for schema in (RecruiterMessageSchema, InterviewPrepSchema):
         assert _transformers.t_schema(client._api_client, schema).properties
+
+
+def test_career_buttons_have_indicator_and_shared_disable():
+    from pathlib import Path
+
+    src = (Path(__file__).resolve().parents[1] / "app/templates/partials/job_analysis.html").read_text()
+    for path in ("recruiter-message", "interview-prep"):
+        tag = src[src.index(f'hx-post="/jobs/{{{{ job_id }}}}/{path}"'):]
+        tag = tag[: tag.index("</button>")]
+        assert "hx-indicator=" in tag and 'hx-disabled-elt=".career-action-btn"' in tag
+        assert "career-action-btn" in tag.split("hx-disabled-elt")[1]
+

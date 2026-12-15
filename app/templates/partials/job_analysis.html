@@ -119,9 +119,17 @@
   <div class="border-t border-slate-100 pt-4 space-y-3">
     <div class="flex flex-wrap gap-2">
       <button type="button" hx-post="/jobs/{{ job_id }}/recruiter-message" hx-target="#career-recruiter-result" hx-swap="outerHTML"
-        class="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Mensagem para recrutador</button>
+        hx-indicator="#career-recruiter-spinner" hx-disabled-elt=".career-action-btn"
+        class="career-action-btn inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold disabled:opacity-60">
+        <span id="career-recruiter-spinner" class="htmx-indicator w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+        <span>Mensagem para recrutador</span>
+      </button>
       <button type="button" hx-post="/jobs/{{ job_id }}/interview-prep" hx-target="#career-interview-result" hx-swap="outerHTML"
-        class="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Preparar entrevista</button>
+        hx-indicator="#career-interview-spinner" hx-disabled-elt=".career-action-btn"
+        class="career-action-btn inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold disabled:opacity-60">
+        <span id="career-interview-spinner" class="htmx-indicator w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+        <span>Preparar entrevista</span>
+      </button>
     </div>
     <div id="career-recruiter-result"></div>
     <div id="career-interview-result"></div>

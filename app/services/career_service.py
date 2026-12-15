@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 import hashlib
+import threading
 from typing import Optional, Type
 
 from pydantic import BaseModel
@@ -47,8 +48,19 @@ def has_career_context(profile: Profile) -> bool:
     return bool((profile.career_context or "").strip())
 
 
+_brief_lock = threading.Lock()
+
+
 def ensure_career_brief(session: Session, llm_client: Optional[LLMClient] = None) -> CareerBriefOutcome:
-    """Return the cached brief for the current context hash, generating it once if needed."""
+    """Return the cached brief for the current context hash, generating it once if needed.
+
+    Serialized so concurrent callers wait and then hit the cache instead of calling the LLM twice.
+    """
+    with _brief_lock:
+        return _ensure_career_brief_locked(session, llm_client)
+
+
+def _ensure_career_brief_locked(session: Session, llm_client: Optional[LLMClient]) -> CareerBriefOutcome:
     settings = get_settings()
     profile = profile_dao.get_or_create_profile(session)
     if not has_career_context(profile):
