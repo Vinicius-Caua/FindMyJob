@@ -38,6 +38,9 @@ class Profile(SQLModel, table=True):
     salary_expectation: Optional[str] = None
     jobs_last_visit_at: Optional[datetime] = None
     jobs_previous_visit_at: Optional[datetime] = None
+    career_context: str = ""
+    career_brief_json: str = ""
+    career_brief_hash: str = ""
     updated_at: datetime = Field(default_factory=utc_now)
 
 

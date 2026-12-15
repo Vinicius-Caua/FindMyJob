@@ -123,6 +123,8 @@ async def update_profile(request: Request, session: Session = Depends(get_sessio
         "languages": form.get("languages", ""),
         "salary_expectation": form.get("salary_expectation", ""),
     }
+    if "career_context" in form:
+        payload["career_context"] = form.get("career_context", "")
     profile_service.update_profile_from_form(session, payload)
     try:
         from app.services import scoring_service

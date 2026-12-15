@@ -180,6 +180,17 @@ def update_profile_from_form(session: Session, form_data: Dict[str, Any]) -> Pro
         profile.seniority_min, profile.seniority_max = lo, hi
         profile.seniority = lo
 
+    if "career_context" in form_data:
+        # Imported here: career_service depends on profile_service.
+        from app.services import career_service
+
+        new_context = str(form_data.get("career_context") or "").strip()[: career_service.CAREER_CONTEXT_MAX_CHARS]
+        new_hash = career_service.context_hash(new_context)
+        if new_hash != career_service.context_hash(profile.career_context):
+            profile.career_brief_json = ""
+        profile.career_context = new_context
+        profile.career_brief_hash = new_hash
+
     profile.about_me = str(form_data.get("about_me", "")).strip()
     profile.languages = str(form_data.get("languages", "")).strip()
     salary = str(form_data.get("salary_expectation", "")).strip()

@@ -88,6 +88,9 @@ def init_db(engine: Engine | None = None) -> None:
         for col in ("jobs_last_visit_at", "jobs_previous_visit_at"):
             if col not in profile_cols:
                 conn.execute(text(f"ALTER TABLE profile ADD COLUMN {col} DATETIME;"))
+        for col in ("career_context", "career_brief_json", "career_brief_hash"):
+            if col not in profile_cols:
+                conn.execute(text(f"ALTER TABLE profile ADD COLUMN {col} TEXT NOT NULL DEFAULT '';"))
         # Backfill da faixa a partir da senioridade legada (mesma regra de get_seniority_range)
         conn.execute(
             text(

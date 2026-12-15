@@ -37,3 +37,22 @@ class TailoredCVSchema(BaseModel):
 
     cv_markdown: str
     mudancas: List[str] = Field(max_length=8)
+
+
+class StarStory(BaseModel):
+    """One career story in STAR format (Situação, Tarefa, Ação, Resultado)."""
+
+    titulo: str
+    situacao: str
+    tarefa: str
+    acao: str
+    resultado: str
+
+
+class CareerBriefSchema(BaseModel):
+    """Structured one-time summary of the candidate's career context."""
+
+    destaques: List[str] = Field(max_length=8)
+    stack: List[str] = Field(max_length=20)
+    historias: List[StarStory] = Field(max_length=6)
+    pontos_fortes: List[str] = Field(max_length=5)
