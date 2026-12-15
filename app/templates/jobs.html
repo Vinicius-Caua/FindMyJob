@@ -3,6 +3,11 @@
 
 {% block content %}
 <div x-data="{ manualModal: false }" class="space-y-5">
+  {% if previous_visit_at and new_count > 0 %}
+  <div class="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm text-indigo-900">
+    <a href="/jobs?only_new=1" class="font-semibold hover:underline">{{ new_count }} vagas novas desde a sua última visita</a>
+  </div>
+  {% endif %}
   <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
     <div>
       <h1 class="text-2xl font-bold text-slate-900">Vagas Coletadas</h1>
@@ -119,7 +124,7 @@
       <div class="flex flex-col gap-1 text-xs text-slate-700">
         <label class="inline-flex items-center gap-1.5">
           <input type="checkbox" name="only_new" value="1" {% if filters.only_new %}checked{% endif %} class="rounded border-slate-300 text-indigo-600" />
-          <span>Só novas (24h)</span>
+          <span>Novas desde a última visita</span>
         </label>
         <label class="inline-flex items-center gap-1.5">
           <input type="checkbox" name="only_favorites" value="1" {% if filters.only_favorites %}checked{% endif %} class="rounded border-slate-300 text-rose-600" />

@@ -63,6 +63,9 @@ def _query_context(request: Request, session: Session) -> Dict:
     page = max(1, int(page_raw)) if page_raw.isdigit() else 1
     per_page = 15
 
+    profile = profile_dao.get_or_create_profile(session)
+    previous_visit = profile.jobs_previous_visit_at
+
     jobs, total = job_dao.search_jobs(
         session,
         q=q,
@@ -74,6 +77,7 @@ def _query_context(request: Request, session: Session) -> Dict:
         tag=tag,
         days=days,
         only_new=only_new,
+        new_since=previous_visit,
         only_favorites=only_favorites,
         include_closed=include_closed,
         sort=sort,
@@ -105,6 +109,8 @@ def _query_context(request: Request, session: Session) -> Dict:
             "include_closed": include_closed,
             "sort": sort,
         },
+        "previous_visit_at": previous_visit,
+        "new_count": job_dao.count_new_jobs(session, previous_visit) if previous_visit else 0,
         "region_options": REGION_OPTIONS,
         "work_mode_options": WORK_MODE_OPTIONS,
         "seniority_options": SENIORITY_OPTIONS,
@@ -113,6 +119,9 @@ def _query_context(request: Request, session: Session) -> Dict:
 
 @router.get("", response_class=HTMLResponse)
 def list_jobs(request: Request, session: Session = Depends(get_session)):
+    is_htmx = request.headers.get("HX-Request") == "true"
+    if not is_htmx:
+        profile_service.register_jobs_visit(session)
     ctx = _query_context(request, session)
     all_plugins = get_registered_sources()
     ctx.update(
@@ -124,7 +133,7 @@ def list_jobs(request: Request, session: Session = Depends(get_session)):
             "scrape_report": None,
         }
     )
-    if request.headers.get("HX-Request") == "true":
+    if is_htmx:
         return templates.TemplateResponse(request=request, name="partials/jobs_list.html", context=ctx)
     return templates.TemplateResponse(request=request, name="jobs.html", context=ctx)
 

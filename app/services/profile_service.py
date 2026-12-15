@@ -5,6 +5,7 @@ import io
 import json
 import re
 from pathlib import Path
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 from docx import Document
@@ -13,7 +14,7 @@ from sqlmodel import Session
 
 from app.config import get_settings
 from app.daos import profile_dao
-from app.models import CVBase, Profile
+from app.models import CVBase, Profile, utc_now
 
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
 PHONE_RE = re.compile(r"(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,3}\)?[\s.-]?)?\d{4,5}[\s.-]?\d{4}")
@@ -25,6 +26,23 @@ SOCIAL_URL_RE = re.compile(
 
 VALID_SENIORITIES = ("estagio", "junior", "pleno", "senior", "transicao_de_carreira")
 _SENIORITY_ORDER = {"estagio": 0, "transicao_de_carreira": 0, "junior": 1, "pleno": 2, "senior": 3}
+
+
+VISIT_GAP_MINUTES = 30
+
+
+def register_jobs_visit(session: Session, now: Optional[datetime] = None) -> Profile:
+    """Registra um acesso à lista de vagas; uma pausa de mais de 30 min abre uma nova visita."""
+    ts = now or utc_now()
+    profile = profile_dao.get_or_create_profile(session)
+    last = profile.jobs_last_visit_at
+    if last is not None and ts - last > timedelta(minutes=VISIT_GAP_MINUTES):
+        profile.jobs_previous_visit_at = last
+    profile.jobs_last_visit_at = ts
+    session.add(profile)
+    session.commit()
+    session.refresh(profile)
+    return profile
 
 
 def get_seniority_range(profile: Profile) -> tuple[str, str]:

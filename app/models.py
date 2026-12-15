@@ -36,6 +36,8 @@ class Profile(SQLModel, table=True):
     accepted_locations_json: str = '["Brasil", "Remoto"]'
     languages: str = "Português (nativo)"
     salary_expectation: Optional[str] = None
+    jobs_last_visit_at: Optional[datetime] = None
+    jobs_previous_visit_at: Optional[datetime] = None
     updated_at: datetime = Field(default_factory=utc_now)
 
 
