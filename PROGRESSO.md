@@ -2,9 +2,9 @@
 
 ## Status Atual
 
-- **Fase atual:** Fase 6 — Acabamento, Fontes Extras e Verificação Final
-- **Estado:** concluída (todas as Fases 0 a 6 finalizadas e verificadas)
-- **Última atualização:** 2026-12-10
+- **Fase atual:** Fase 7 — Faixa de nível, coleta em dia e contexto de carreira
+- **Estado:** concluída (todas as Fases 0 a 7 finalizadas e verificadas)
+- **Última atualização:** 2026-12-15
 
 ---
 
@@ -18,6 +18,7 @@
 - [x] **Melhorias Pós-Entrega:** correção do upload/edição do CV via HTMX parcial (`partials/profile_cv_panel.html`) preservando dados de contato digitados, `LinkedIn`/`GitHub` explicitamente opcionais, sistema de favoritos (`Gostei`) com aprendizado local de gostos no score e filtro dedicado (`only_favorites`), autocomplete de tags (`TAG_SUGGESTIONS`), editor estruturado de idiomas + proficiência, resumo/análise IA sob demanda apenas por clique no detalhe da vaga e extração local de redes sociais/canais da empresa (`extract_company_channels`).
 - [x] **Fase 5 — Candidaturas:** fluxo "Candidatar-se" abrindo link original + confirmação ao voltar vinculando `cv_version_id`, 10 status + linha do tempo `application_event`, Kanban + Tabela, filtros, anotações, data de próxima ação e destaque visual para `enviada` >15 dias sem mudança + testes (`test_phase5_applications.py`).
 - [x] **Fase 6 — Fontes Extras e Acabamento:** 10 plugins adicionais (`Greenhouse`, `Lever`, `SmartRecruiters`, `Ashby`, `Adzuna BR`, `JSearch`, `Jobicy`, `Himalayas`, `WeWorkRemotely RSS`, `Remotive`), testes (`test_phase6_extra_sources.py`), `README.md` completo, verificação Docker + `pytest -v` + smoke tests HTTP.
+- [x] **Fase 7 — Faixa de nível, coleta em dia e contexto de carreira:** faixa de nível no perfil (`seniority_min`/`seniority_max`, com migração a partir de `seniority`), classificação de nível mais precisa (dica da fonte, título, anos de experiência, cargos de gestão e arquitetura como sênior) com reclassificação única das vagas existentes, Gupy com mais termos e páginas e no mínimo 1 s entre requisições, registro de coletas (`scrape_run`) com coleta ao subir quando a última está velha e rótulo "Última coleta" no cabeçalho, filtro "Novas desde a última visita" (`jobs_last_visit_at`/`jobs_previous_visit_at`), campo "Contexto de carreira" com resumo gerado uma única vez (`career_brief_v1.md`) e as ações "Mensagem para recrutador" e "Preparar entrevista" + testes (`tests/test_phase7_*.py`, suíte com 109 testes passando) + verificação no app real sobre uma cópia do banco.
 
 ---
 
@@ -40,6 +41,20 @@
 
 - **Modelo Gemini padrão:** `gemini-3.5-flash-lite` (substituto oficial após descontinuação de `gemini-2.5-flash` em dez/2026), configurável via `GEMINI_MODEL` no `.env`. Validação ao vivo pronta em `/usage` ("Validar modelos Flash") e via `python -m app.llm.check_models` assim que `GEMINI_API_KEY` for preenchida.
 - **Arquitetura MVC sem camadas vazias:** `app/controllers/` -> `app/services/` -> `app/daos/`.
+
+---
+
+## Decisões da Fase 7
+
+- **Faixa de nível:** o perfil passa a ter um nível mínimo e um máximo ("Nível de" e "até"), em vez de um valor único. A migração preenche os dois a partir do `seniority` antigo, e a nota local das vagas usa a faixa.
+- **Detecção de nível:** a ordem é palavras de nível no título ou na dica da fonte, depois cargos de gestão e arquitetura, depois numeral romano e, por último, "associate" (sinal fraco, só vale quando nenhuma palavra de nível apareceu). "Mid-Senior level" conta como sênior. Em faixas de anos de experiência ("1-3", "1 a 3") vale o primeiro número, e números acima de 15 são ignorados por serem texto sobre a história da empresa. As vagas que já existiam foram reclassificadas uma vez, na migração. A fatia de "não informado" era de 43,2% antes e chegou a 37,6% depois da regra de gestão. A meta de ficar abaixo de 25% era um alvo, não um bloqueio, e não foi atingida; regras novas só entram com aprovação.
+- **Gestão e arquitetura como sênior:** o Vinicius aprovou em 15/12 tratar títulos com gerente, coordenador, head, diretor, arquiteto e equivalentes em inglês como sênior. A regra olha só título e dica, e um nível explícito vence ("Junior Product Manager" continua júnior).
+- **Gupy:** os limites viraram configuração (`GUPY_MAX_QUERIES` = 8 e `GUPY_MAX_PAGES` = 5), com 1 s de pausa entre requisições. Os termos-base da faixa entram na lista, e as tags de interesse ocupam o que sobra dos 8 termos. Se a Gupy responder com erro HTTP (403 ou 429 depois das tentativas), as requisições restantes à Gupy param e as vagas já coletadas são mantidas, em vez de perder tudo.
+- **Registro de coletas e coleta ao subir:** a tabela `scrape_run` guarda início, fim, gatilho, contagens de novas, atualizadas e encerradas e os erros por fonte. Ao subir, o app coleta sozinho se a última coleta estiver velha ou não existir. O cabeçalho mostra "Coletando agora…" durante a coleta e "Última coleta: há N min" depois.
+- **Regra da visita de 30 minutos:** uma visita é abrir `/jobs` como página inteira depois de pelo menos 30 minutos sem abrir. Dentro desse intervalo só o último acesso é atualizado. O filtro "Novas desde a última visita" usa `first_seen_at` estritamente maior que a visita anterior e, sem visita anterior, volta para 24 h.
+- **Contexto de carreira e as duas ações:** o texto fica no perfil, com aviso para não colar nomes internos nem dados de clientes. O Gemini resume o texto uma única vez (resumo reaproveitado pelo hash) e só as ações "Mensagem para recrutador" e "Preparar entrevista" o usam, ambas sobre o JSON da análise e apenas em vagas já analisadas. A análise normal não usa o contexto e não gasta cota extra. Todo texto passa por `sanitize_pii` antes de ir ao Gemini, e as chamadas respeitam os limites diários existentes.
+- **Windows e WSL2:** no PC dela (Windows, Docker Desktop) a pasta `./data` fica montada do Windows, e o SQLite em modo WAL pode dar "database is locked" ou erro de I/O, risco maior agora que a coleta ao subir grava enquanto ela navega. O `busy_timeout=5000` ajuda. Se o erro aparecer, o plano B, sem mudar código, é clonar o repositório dentro do WSL2 e rodar o compose de lá. Também convém ligar "Start Docker Desktop when you sign in".
+- **Verificação no app real (15/12, cópia do banco, sem chave do Gemini):** a coleta ao subir levou cerca de 1 min 30 s e fechou com 427 novas, 2480 atualizadas, 4 encerradas e nenhum erro; o cabeçalho passou de "Coletando agora…" para "Última coleta: há 0 min". O perfil mostra a faixa de nível e o campo de contexto com o aviso, e uma vaga já analisada mostra os dois botões novos.
 
 ---
 
