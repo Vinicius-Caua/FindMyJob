@@ -148,8 +148,8 @@ def save_jobs_bulk(session: Session, jobs: List[Job]) -> None:
 
 
 def count_new_jobs(session: Session, since: datetime) -> int:
-    """Count open jobs first seen at or after `since`."""
-    stmt = select(Job).where(Job.status == "aberta", Job.first_seen_at >= since)
+    """Count open jobs first seen strictly after `since`."""
+    stmt = select(Job).where(Job.status == "aberta", Job.first_seen_at > since)
     return len(session.exec(stmt).all())
 
 
@@ -217,8 +217,10 @@ def search_jobs(
 
     now = utc_now()
     if only_new:
-        cutoff_new = new_since or (now - timedelta(hours=24))
-        stmt = stmt.where(Job.first_seen_at >= cutoff_new)
+        if new_since is not None:
+            stmt = stmt.where(Job.first_seen_at > new_since)
+        else:
+            stmt = stmt.where(Job.first_seen_at >= now - timedelta(hours=24))
     elif days > 0:
         cutoff = now - timedelta(days=days)
         stmt = stmt.where(Job.first_seen_at >= cutoff)

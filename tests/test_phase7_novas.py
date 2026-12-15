@@ -151,3 +151,12 @@ def test_migration_adds_visit_columns_on_old_profile(tmp_path, monkeypatch):
         assert row.jobs_last_visit_at is None and row.jobs_previous_visit_at is None
     engine.dispose()
     get_settings.cache_clear()
+
+
+def test_job_seen_exactly_at_previous_visit_is_not_new(db_session):
+    prev = utc_now() - timedelta(days=3)
+    _job(db_session, "e", "Vaga Exata", prev)
+    _job(db_session, "n", "Vaga Nova", prev + timedelta(seconds=1))
+    assert job_dao.count_new_jobs(db_session, prev) == 1
+    jobs, total = job_dao.search_jobs(db_session, only_new=True, new_since=prev)
+    assert [j.title for j in jobs] == ["Vaga Nova"] and total == 1
