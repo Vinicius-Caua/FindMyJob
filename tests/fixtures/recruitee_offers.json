@@ -1,0 +1,5 @@
+{"offers": [
+ {"id": 101, "title": "Analista de Dados Júnior", "careers_url": "https://acme.recruitee.com/o/analista", "careers_apply_url": "https://acme.recruitee.com/o/analista/c/new", "location": "Curitiba, Paraná, Brasil", "city": "Curitiba", "country_code": "BR", "remote": false, "hybrid": true, "description": "<p>SQL e Python</p>", "requirements": "<p>Excel</p>", "published_at": "2026-12-10 13:24:56 UTC", "company_name": "Acme"},
+ {"id": 102, "title": "QA Engineer", "careers_url": "https://acme.recruitee.com/o/qa", "careers_apply_url": "", "location": "Remote", "city": "", "country_code": "NL", "remote": true, "hybrid": false, "description": "Testes", "requirements": "", "published_at": "2026-12-09 10:00:00 UTC", "company_name": "Acme"},
+ {"id": 103, "title": "Office Manager", "careers_url": "https://acme.recruitee.com/o/office", "location": "Rotterdam, Nederland", "city": "Rotterdam", "country_code": "NL", "remote": false, "hybrid": false, "description": "", "requirements": "", "published_at": "2026-12-08 10:00:00 UTC", "company_name": "Acme"}
+]}

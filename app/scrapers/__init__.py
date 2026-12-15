@@ -1,8 +1,8 @@
 """Plugin registry for all job sources."""
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Type
 
-from app.scrapers.base import JobSource
+from app.scrapers.base import BoardSource, JobSource
 from app.scrapers.ciee import CIEESource
 from app.scrapers.github_issues import GitHubIssuesSource
 from app.scrapers.gupy import GupySource
@@ -27,6 +27,8 @@ def get_registered_sources() -> List[JobSource]:
         ("app.scrapers.jobicy", "JobicySource"),
         ("app.scrapers.himalayas", "HimalayasSource"),
         ("app.scrapers.weworkremotely", "WeWorkRemotelySource"),
+        ("app.scrapers.workable", "WorkableSource"),
+        ("app.scrapers.recruitee", "RecruiteeSource"),
     ]
     for mod_path, cls_name in optional_modules:
         try:
@@ -50,3 +52,14 @@ def get_enabled_sources(only_names: Optional[List[str]] = None) -> List[JobSourc
         allowed = set(only_names)
         return [s for s in all_sources if s.name in allowed and s.is_configured()]
     return [s for s in all_sources if s.is_configured()]
+
+
+def get_board_source_classes() -> Dict[str, Type[BoardSource]]:
+    """Map ATS name -> BoardSource class for the five recruiting systems."""
+    from app.scrapers.ashby import AshbySource
+    from app.scrapers.greenhouse import GreenhouseSource
+    from app.scrapers.lever import LeverSource
+    from app.scrapers.recruitee import RecruiteeSource
+    from app.scrapers.workable import WorkableSource
+
+    return {cls.ats: cls for cls in (GreenhouseSource, LeverSource, AshbySource, WorkableSource, RecruiteeSource)}

@@ -1,0 +1,5 @@
+{"name": "Empresa Exemplo", "jobs": [
+ {"shortcode": "AB12", "title": "Desenvolvedor Python Júnior", "url": "https://apply.workable.com/j/AB12", "application_url": "https://apply.workable.com/j/AB12/apply", "country": "Brazil", "city": "São Paulo", "state": "São Paulo", "telecommuting": false, "description": "<p>Vaga Python</p>", "published_on": "2026-12-10"},
+ {"shortcode": "CD34", "title": "Frontend Developer", "url": "https://apply.workable.com/j/CD34", "country": "Portugal", "city": "Lisboa", "state": "", "telecommuting": true, "description": "Remote React role", "published_on": "2026-12-09"},
+ {"shortcode": "EF56", "title": "Backend Engineer", "url": "https://apply.workable.com/j/EF56", "country": "Germany", "city": "Berlin", "state": "", "telecommuting": false, "description": "On-site", "published_on": "2026-12-08"}
+]}

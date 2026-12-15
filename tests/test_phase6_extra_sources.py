@@ -199,6 +199,6 @@ def test_adzuna_jsearch_remote_feeds_and_config_guards(monkeypatch):
     assert wwr_raw[0].company == "Acme Corp"
 
 
-    # SmartRecruiters and Remotive left the registry (robots.txt), see phase 8
+    # SmartRecruiters and Remotive left (robots.txt); Workable and Recruitee joined (phase 8)
     src_map = get_source_map()
-    assert len(src_map) == 12
+    assert len(src_map) == 14
