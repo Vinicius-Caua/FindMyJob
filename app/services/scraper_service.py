@@ -11,11 +11,11 @@ from urllib.parse import quote_plus, urlparse
 
 from sqlmodel import Session
 
-from app.daos import job_dao, profile_dao, scrape_run_dao
+from app.daos import company_board_dao, job_dao, profile_dao, scrape_run_dao
 from app.config import get_settings
 from app.models import Job, Profile, utc_now
 from app.scrapers import get_enabled_sources
-from app.scrapers.base import RawJob, create_http_client, detect_seniority, normalize_raw_job
+from app.scrapers.base import BoardSource, RawJob, create_http_client, detect_seniority, normalize_raw_job
 from app.services.profile_service import get_seniority_range, parse_json_list
 from app.services.scoring_service import SENIORITY_RANK, apply_score, get_current_taste_profile
 
@@ -77,6 +77,8 @@ def run_collection(
     try:
         for src in sources:
             try:
+                if isinstance(src, BoardSource):
+                    src.boards = company_board_dao.list_enabled_slugs(session, src.ats)
                 raw_jobs = src.fetch(queries, client=client)
                 partial = getattr(src, "last_error", "")
                 if partial:
@@ -99,11 +101,21 @@ def run_collection(
                     else:
                         report.updated_jobs += 1
 
+                skip: set[str] = set()
+                if isinstance(src, BoardSource):
+                    company_board_dao.record_results(session, src.ats, src.board_results, utc_now())
+                    failed = [r for r in src.board_results.values() if r.status in ("erro", "robots")]
+                    skip = {f"{r.slug}:" for r in failed}
+                    if failed:
+                        report.errors[src.name] = (
+                            "Empresas com falha: " + ", ".join(f"{r.slug} ({r.status})" for r in failed)
+                        )[:220]
                 closed = job_dao.mark_missing_jobs(
                     session,
                     source_name=src.name,
                     seen_external_ids=seen_ids,
                     is_full_board=src.is_full_board,
+                    skip_prefixes=skip,
                 )
                 report.closed_jobs += closed
             except Exception as exc:

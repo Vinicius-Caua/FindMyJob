@@ -1,11 +1,8 @@
 """Ashby public job board API plugin."""
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
-import httpx
-
-from app.config import DEFAULT_ASHBY_BOARDS
-from app.scrapers.base import JobSource, RawJob, create_http_client, http_get_with_retry, parse_iso_datetime
+from app.scrapers.base import BoardSource, RawJob, parse_iso_datetime
 
 RELEVANT_LOC_MARKERS = (
     "brazil", "brasil", "latam", "são paulo", "sao paulo",
@@ -13,15 +10,14 @@ RELEVANT_LOC_MARKERS = (
 )
 
 
-class AshbySource(JobSource):
+class AshbySource(BoardSource):
     """Fetch public job listings from configurable Ashby company boards."""
 
     name = "ashby"
     label = "Ashby"
     is_full_board = True
 
-    def __init__(self, boards: Optional[List[str]] = None):
-        self.boards = boards or list(DEFAULT_ASHBY_BOARDS)
+    ats = "ashby"
 
     def parse_board_json(self, company: str, payload: Dict[str, Any]) -> List[RawJob]:
         """Parse Ashby job board JSON keeping BR/LATAM/Remote positions."""
@@ -55,16 +51,11 @@ class AshbySource(JobSource):
             )
         return jobs
 
-    def fetch(self, queries: List[str], client: Optional[httpx.Client] = None) -> List[RawJob]:
-        own_client = client is None
-        http = client or create_http_client()
-        collected: List[RawJob] = []
-        try:
-            for company in self.boards:
-                url = f"https://api.ashbyhq.com/posting-api/job-board/{company}"
-                resp = http_get_with_retry(http, url)
-                collected.extend(self.parse_board_json(company, resp.json()))
-        finally:
-            if own_client:
-                http.close()
-        return collected
+    def board_url(self, slug: str) -> str:
+        return f"https://api.ashbyhq.com/posting-api/job-board/{slug}"
+
+    def board_params(self) -> Optional[Dict[str, object]]:
+        return None
+
+    def parse_board(self, slug: str, payload: Any) -> Tuple[List[RawJob], int]:
+        return self.parse_board_json(slug, payload), len(payload.get("jobs") or [])

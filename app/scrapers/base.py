@@ -7,15 +7,15 @@ import hashlib
 import html
 import re
 import time
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from bs4 import BeautifulSoup
 import httpx
 
-from app.config import get_settings
+from app.config import DEFAULT_COMPANY_BOARDS, get_settings
 from app.models import Job
-from app.scrapers.robots import RobotsGuard, get_robots_guard
+from app.scrapers.robots import RobotsDisallowed, RobotsGuard, get_robots_guard
 
 DEFAULT_USER_AGENT = "FindMyJob/1.0 (personal-local-job-aggregator; respectful-rate-limit)"
 
@@ -103,6 +103,52 @@ class JobSource(ABC):
     @abstractmethod
     def fetch(self, queries: List[str], client: Optional[httpx.Client] = None) -> List[RawJob]:
         """Fetch raw job listings for the provided search queries."""
+
+
+class BoardSource(JobSource):
+    """Source that reads a list of company boards on one recruiting system, one board at a time."""
+
+    ats: str = ""
+    is_full_board = True
+
+    def __init__(self, boards: Optional[List[str]] = None):
+        self.boards: List[str] = list(DEFAULT_COMPANY_BOARDS.get(self.ats, [])) if boards is None else list(boards)
+        self.board_results: Dict[str, BoardResult] = {}
+
+    @abstractmethod
+    def board_url(self, slug: str) -> str:
+        """Public API URL of one company board."""
+
+    def board_params(self) -> Optional[Dict[str, object]]:
+        return None
+
+    @abstractmethod
+    def parse_board(self, slug: str, payload: Any) -> Tuple[List["RawJob"], int]:
+        """Return (kept jobs, total jobs on the board)."""
+
+    def fetch(self, queries: List[str], client: Optional[httpx.Client] = None) -> List["RawJob"]:
+        own_client = client is None
+        http = client or create_http_client()
+        self.board_results = {}
+        collected: List[RawJob] = []
+        try:
+            for slug in self.boards:
+                try:
+                    resp = http_get_with_retry(http, self.board_url(slug), params=self.board_params())
+                    jobs, total = self.parse_board(slug, resp.json())
+                except RobotsDisallowed as exc:
+                    self.board_results[slug] = BoardResult(slug=slug, status="robots", error=str(exc)[:220])
+                    continue
+                except (httpx.HTTPError, ValueError) as exc:
+                    self.board_results[slug] = BoardResult(slug=slug, status="erro", error=str(exc)[:220])
+                    continue
+                status = "ok" if total > 0 else "vazio"
+                self.board_results[slug] = BoardResult(slug=slug, status=status, total=total, kept=len(jobs))
+                collected.extend(jobs)
+        finally:
+            if own_client:
+                http.close()
+        return collected
 
 
 def create_http_client(timeout: Optional[float] = None) -> httpx.Client:

@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from sqlalchemy import text
 from sqlmodel import Session, col, select
@@ -94,14 +94,21 @@ def mark_missing_jobs(
     source_name: str,
     seen_external_ids: set[str],
     is_full_board: bool,
+    skip_prefixes: Optional[Set[str]] = None,
 ) -> int:
-    """Increment missed_runs for absent jobs and mark 'provavelmente_encerrada' after threshold."""
+    """Increment missed_runs for absent jobs and mark 'provavelmente_encerrada' after threshold.
+
+    Jobs whose external_id starts with a prefix in skip_prefixes (failed or blocked boards) are left alone.
+    """
+    prefixes = tuple(skip_prefixes or ())
     threshold = 2 if is_full_board else 6
     stmt = select(Job).where(Job.source == source_name, Job.status == "aberta", Job.is_manual == False)  # noqa: E712
     jobs = session.exec(stmt).all()
     closed_count = 0
     for job in jobs:
         if job.external_id in seen_external_ids:
+            continue
+        if prefixes and job.external_id.startswith(prefixes):
             continue
         job.missed_runs += 1
         if job.missed_runs >= threshold:

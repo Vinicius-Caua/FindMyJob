@@ -1,11 +1,8 @@
 """Greenhouse public job board API plugin."""
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
-import httpx
-
-from app.config import DEFAULT_GREENHOUSE_BOARDS
-from app.scrapers.base import JobSource, RawJob, create_http_client, http_get_with_retry, parse_iso_datetime
+from app.scrapers.base import BoardSource, RawJob, parse_iso_datetime
 
 BR_LATAM_REMOTE_MARKERS = (
     "brazil", "brasil", "são paulo", "sao paulo", "rio de janeiro", "belo horizonte",
@@ -13,15 +10,14 @@ BR_LATAM_REMOTE_MARKERS = (
 )
 
 
-class GreenhouseSource(JobSource):
+class GreenhouseSource(BoardSource):
     """Fetch public job listings from configurable Greenhouse company boards."""
 
     name = "greenhouse"
     label = "Greenhouse"
     is_full_board = True
 
-    def __init__(self, boards: Optional[List[str]] = None):
-        self.boards = boards or list(DEFAULT_GREENHOUSE_BOARDS)
+    ats = "greenhouse"
 
     def parse_board_json(self, token: str, payload: Dict[str, Any]) -> List[RawJob]:
         """Parse Greenhouse board JSON keeping BR/LATAM/Remote positions."""
@@ -52,16 +48,11 @@ class GreenhouseSource(JobSource):
             )
         return jobs
 
-    def fetch(self, queries: List[str], client: Optional[httpx.Client] = None) -> List[RawJob]:
-        own_client = client is None
-        http = client or create_http_client()
-        collected: List[RawJob] = []
-        try:
-            for token in self.boards:
-                url = f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs"
-                resp = http_get_with_retry(http, url, params={"content": "true"})
-                collected.extend(self.parse_board_json(token, resp.json()))
-        finally:
-            if own_client:
-                http.close()
-        return collected
+    def board_url(self, slug: str) -> str:
+        return f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs"
+
+    def board_params(self) -> Optional[Dict[str, object]]:
+        return {"content": "true"}
+
+    def parse_board(self, slug: str, payload: Any) -> Tuple[List[RawJob], int]:
+        return self.parse_board_json(slug, payload), len(payload.get("jobs") or [])
