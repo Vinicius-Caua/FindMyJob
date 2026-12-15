@@ -1,7 +1,7 @@
 """DAO for the collection run log (ScrapeRun)."""
 
 import json
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Dict, Optional
 
 from sqlmodel import Session, select
 
@@ -25,16 +25,37 @@ def finish_run(session: Session, run: ScrapeRun, report: "ScrapeReport") -> Scra
     run.updated_jobs = report.updated_jobs
     run.closed_jobs = report.closed_jobs
     run.errors_json = json.dumps(report.errors, ensure_ascii=False)
+    run.source_details_json = json.dumps(report.source_details, ensure_ascii=False)
     session.add(run)
     session.commit()
     session.refresh(run)
     return run
 
 
-def get_last_finished_run(session: Session) -> Optional[ScrapeRun]:
+def get_last_finished_run(session: Session, include_tests: bool = False) -> Optional[ScrapeRun]:
+    """Latest finished run; 'teste' runs (one source from the Fontes screen) are skipped by default."""
+    stmt = select(ScrapeRun).where(ScrapeRun.finished_at.is_not(None))  # type: ignore[union-attr]
+    if not include_tests:
+        stmt = stmt.where(ScrapeRun.trigger != "teste")
+    stmt = stmt.order_by(ScrapeRun.finished_at.desc())  # type: ignore[union-attr]
+    return session.exec(stmt).first()
+
+
+def get_latest_source_details(session: Session) -> Dict[str, Dict[str, object]]:
+    """Per source, the details of the newest finished run (any trigger) that read it."""
     stmt = (
         select(ScrapeRun)
         .where(ScrapeRun.finished_at.is_not(None))  # type: ignore[union-attr]
         .order_by(ScrapeRun.finished_at.desc())  # type: ignore[union-attr]
+        .limit(50)
     )
-    return session.exec(stmt).first()
+    merged: Dict[str, Dict[str, object]] = {}
+    for run in session.exec(stmt).all():
+        try:
+            details = json.loads(run.source_details_json or "{}")
+        except ValueError:
+            continue
+        for name, values in details.items():
+            if name not in merged and isinstance(values, dict):
+                merged[name] = {**values, "finished_at": run.finished_at}
+    return merged

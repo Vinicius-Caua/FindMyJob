@@ -220,6 +220,7 @@ class ScrapeRun(SQLModel, table=True):
     updated_jobs: int = 0
     closed_jobs: int = 0
     errors_json: str = "{}"
+    source_details_json: str = "{}"
 
 
 class CompanyBoard(SQLModel, table=True):

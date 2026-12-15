@@ -79,6 +79,10 @@ def init_db(engine: Engine | None = None) -> None:
         if "favorited_at" not in job_cols:
             conn.execute(text("ALTER TABLE job ADD COLUMN favorited_at DATETIME;"))
 
+        run_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(scrape_run);")).all()}
+        if "source_details_json" not in run_cols:
+            conn.execute(text("ALTER TABLE scrape_run ADD COLUMN source_details_json TEXT NOT NULL DEFAULT '{}';"))
+
         profile_cols = {
             row[1] for row in conn.execute(text("PRAGMA table_info(profile);")).all()
         }

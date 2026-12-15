@@ -15,6 +15,7 @@ from app.daos import company_board_dao, job_dao, profile_dao, scrape_run_dao
 from app.config import get_settings
 from app.models import Job, Profile, utc_now
 from app.scrapers import get_enabled_sources
+from app.scrapers.robots import RobotsDisallowed
 from app.scrapers.base import BoardSource, RawJob, create_http_client, detect_seniority, normalize_raw_job
 from app.services.profile_service import get_seniority_range, parse_json_list
 from app.services.scoring_service import SENIORITY_RANK, apply_score, get_current_taste_profile
@@ -32,6 +33,7 @@ class ScrapeReport:
     closed_jobs: int = 0
     source_stats: Dict[str, int] = field(default_factory=dict)
     errors: Dict[str, str] = field(default_factory=dict)
+    source_details: Dict[str, Dict[str, object]] = field(default_factory=dict)
 
 
 def derive_queries(profile: Profile) -> List[str]:
@@ -76,6 +78,8 @@ def run_collection(
     client = create_http_client()
     try:
         for src in sources:
+            detail: Dict[str, object] = {"fetched": 0, "new": 0, "updated": 0, "closed": 0, "error": "", "robots_blocked": 0}
+            report.source_details[src.name] = detail
             try:
                 if isinstance(src, BoardSource):
                     src.boards = company_board_dao.list_enabled_slugs(session, src.ats)
@@ -85,6 +89,9 @@ def run_collection(
                     report.errors[src.name] = partial
                 report.source_stats[src.name] = len(raw_jobs)
                 report.total_fetched += len(raw_jobs)
+                detail["fetched"] = len(raw_jobs)
+                if partial and "robots.txt" in partial:
+                    detail["robots_blocked"] = 1
 
                 seen_ids: set[str] = set()
                 for rj in raw_jobs:
@@ -98,14 +105,17 @@ def run_collection(
                         job_dao.save_jobs_bulk(session, [saved])
                     if is_new:
                         report.new_jobs += 1
+                        detail["new"] = int(detail["new"]) + 1
                     else:
                         report.updated_jobs += 1
+                        detail["updated"] = int(detail["updated"]) + 1
 
                 skip: set[str] = set()
                 if isinstance(src, BoardSource):
                     company_board_dao.record_results(session, src.ats, src.board_results, utc_now())
                     failed = [r for r in src.board_results.values() if r.status in ("erro", "robots")]
                     skip = {f"{r.slug}:" for r in failed}
+                    detail["robots_blocked"] = sum(1 for r in failed if r.status == "robots")
                     if failed:
                         report.errors[src.name] = (
                             "Empresas com falha: " + ", ".join(f"{r.slug} ({r.status})" for r in failed)
@@ -118,9 +128,14 @@ def run_collection(
                     skip_prefixes=skip,
                 )
                 report.closed_jobs += closed
+                detail["closed"] = closed
+                detail["error"] = report.errors.get(src.name, "")
             except Exception as exc:
                 session.rollback()
                 report.errors[src.name] = str(exc)[:220]
+                detail["error"] = report.errors[src.name]
+                if isinstance(exc, RobotsDisallowed):
+                    detail["robots_blocked"] = 1
     finally:
         client.close()
 
@@ -148,7 +163,12 @@ def _finish_run_safely(session: Session, run, report: ScrapeReport) -> None:
             pass
 
 
-def run_collection_tracked(session: Session, trigger: str, sources_override=None) -> Optional[ScrapeReport]:
+def run_collection_tracked(
+    session: Session,
+    trigger: str,
+    sources_override=None,
+    source_names: Optional[List[str]] = None,
+) -> Optional[ScrapeReport]:
     """Run a collection logging a ScrapeRun row; return None if another one is running."""
     if not _collection_lock.acquire(blocking=False):
         return None
@@ -156,7 +176,7 @@ def run_collection_tracked(session: Session, trigger: str, sources_override=None
         run = scrape_run_dao.start_run(session, trigger)
         report = ScrapeReport()
         try:
-            report = run_collection(session, sources_override=sources_override)
+            report = run_collection(session, source_names=source_names, sources_override=sources_override)
         except Exception as exc:
             report.errors["_run"] = str(exc)[:220]
             _finish_run_safely(session, run, report)
