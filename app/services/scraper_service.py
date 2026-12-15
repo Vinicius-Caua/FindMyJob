@@ -9,6 +9,7 @@ from urllib.parse import quote_plus, urlparse
 from sqlmodel import Session
 
 from app.daos import job_dao, profile_dao
+from app.config import get_settings
 from app.models import Job, Profile
 from app.scrapers import get_enabled_sources
 from app.scrapers.base import RawJob, create_http_client, detect_seniority, normalize_raw_job
@@ -41,14 +42,17 @@ def derive_queries(profile: Profile) -> List[str]:
     sen_min, sen_max = get_seniority_range(profile)
     min_rank = SENIORITY_RANK.get(sen_min, 1)
     max_rank = SENIORITY_RANK.get(sen_max, 1)
-    queries: List[str] = list(tags[:8])
+    base_terms: List[str] = []
     for level in ("estagio", "junior", "pleno", "senior"):
         if level == "estagio" and sen_min == "transicao_de_carreira":
             continue
         if min_rank <= SENIORITY_RANK[level] <= max_rank:
-            base_q = seniority_map[level]
-            if base_q not in queries:
-                queries.append(base_q)
+            base_terms.append(seniority_map[level])
+    room = max(0, get_settings().gupy_max_queries - len(base_terms))
+    queries: List[str] = list(tags[:room])
+    for base_q in base_terms:
+        if base_q not in queries:
+            queries.append(base_q)
     return queries or ["desenvolvedor"]
 
 

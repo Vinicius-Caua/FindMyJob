@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
+from app.config import get_settings
 from app.models import Profile
 from app.scrapers import gupy as gupy_module
 from app.scrapers.gupy import GupySource
@@ -30,10 +31,14 @@ def _profile(lo: str, hi: str, tags=None) -> Profile:
     )
 
 
-def test_derive_queries_uses_8_tags_and_one_base_per_level():
+def test_derive_queries_fits_gupy_limit_and_keeps_one_base_per_level():
     tags = [f"tag{i}" for i in range(10)]
     p = _profile("junior", "pleno", tags)
-    assert derive_queries(p) == tags[:8] + ["desenvolvedor júnior", "desenvolvedor pleno"]
+    result = derive_queries(p)
+    assert result == tags[:6] + ["desenvolvedor júnior", "desenvolvedor pleno"]
+    assert len(result) <= get_settings().gupy_max_queries
+    few = ["a", "b", "c"]
+    assert derive_queries(_profile("junior", "pleno", few)) == few + ["desenvolvedor júnior", "desenvolvedor pleno"]
 
 
 def test_derive_queries_ranges_edge_cases():
