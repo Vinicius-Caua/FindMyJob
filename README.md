@@ -183,6 +183,7 @@ Seus dados na pasta `data/` e sua configuração `.env` continuam intactos.
   - `app/services/`: regras de negócio (`profile_service`, `scoring_service`, `scraper_service`, `analysis_service`, `tailor_service`, `application_service`, `usage_service`, `scheduler_service`).
   - `app/daos/`: consultas SQLModel e SQLite FTS5 isoladas por domínio (`profile_dao`, `job_dao`, `application_dao`, `llm_dao`).
 - **Frontend:** Jinja2 + HTMX + Alpine.js + Tailwind CSS via CDN (sem etapa de build de frontend, container único).
+- **Tema escuro:** o botão de sol/lua no topo alterna entre claro e escuro, e a escolha fica salva no navegador. Na primeira visita vale o tema do sistema. Os templates usam só as classes claras do Tailwind; `app/static/dark.css` tem a versão escura de cada cor e é gerado por `python3 scripts/tema_escuro.py`. Depois de usar uma cor nova num template, rode o script; o teste `tests/test_tema_escuro.py` falha enquanto o arquivo estiver desatualizado.
 - **IA & Privacidade (`app/llm/` + `app/prompts/`):**
   - Interface abstrata `LLMClient` com implementação `GeminiClient` (`google-genai`, temperatura `0.2`, `response_schema`, retry até 3x para `429`/`5xx`).
   - **Zero PII enviado à IA:** nome, e-mail, telefone, LinkedIn, GitHub e portfólio são removidos antes de qualquer chamada e reinseridos localmente no CV adaptado.
