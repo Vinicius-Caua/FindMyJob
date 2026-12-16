@@ -1,15 +1,20 @@
 """Fontes screen: per-source results, Testar button and company boards."""
 
+import re
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from sqlmodel import Session
 
+from app.config import ATS_NAMES
 from app.daos import company_board_dao
 from app.db import get_session
-from app.services import scraper_service, sources_service
+from app.scrapers.base import create_http_client
+from app.services import company_probe_service, scraper_service, sources_service
+
+SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 
 router = APIRouter(prefix="/sources", tags=["sources"])
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / "templates"))
@@ -26,6 +31,30 @@ def view_sources(request: Request, session: Session = Depends(get_session)):
             "board_groups": sources_service.list_board_groups(session),
         },
     )
+
+
+@router.post("/company-test", response_class=HTMLResponse)
+def company_test(request: Request, company: str = Form(""), session: Session = Depends(get_session)):
+    results = []
+    if company_probe_service.slug_candidates(company):
+        client = create_http_client()
+        try:
+            results = company_probe_service.probe_company(session, company, client=client)
+        finally:
+            client.close()
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/company_probe.html",
+        context={"company": company.strip(), "results": results},
+    )
+
+
+@router.post("/boards", response_class=HTMLResponse)
+def add_board(ats: str = Form(""), slug: str = Form(""), session: Session = Depends(get_session)):
+    if ats not in ATS_NAMES or not SLUG_RE.fullmatch(slug):
+        return HTMLResponse("Sistema ou empresa inválida", status_code=400)
+    company_board_dao.add_board(session, ats, slug, origin="usuario")
+    return HTMLResponse(f'<span class="text-emerald-700 text-xs font-medium">Adicionada: {ats}/{slug}. Entra na próxima coleta.</span>')
 
 
 @router.post("/{name}/test", response_class=HTMLResponse)
