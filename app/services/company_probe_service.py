@@ -73,7 +73,7 @@ def _probe_one(http: httpx.Client, ats: str, slug: str, registered: set) -> Prob
         else:
             result.error = f"HTTP {code}"
         return result
-    except (httpx.HTTPError, ValueError) as exc:
+    except Exception as exc:  # network error or a payload in an unexpected shape
         result.error = (str(exc) or exc.__class__.__name__)[:220]
         return result
     result.status = "encontrada"

@@ -1,5 +1,6 @@
 """robots.txt guard (RFC 9309) applied to every collection request."""
 
+import math
 import re
 import threading
 import time
@@ -12,6 +13,7 @@ from app.config import get_settings
 
 AGENT_TOKEN = "findmyjob"
 MAX_ROBOTS_BYTES = 512000
+MAX_CRAWL_DELAY_SECONDS = 60.0
 OK_TTL_SECONDS = 86400
 FAILURE_TTL_SECONDS = 600
 
@@ -59,7 +61,7 @@ def parse_robots(text: str, agent: str = AGENT_TOKEN) -> RobotsRules:
     agents: List[str] = []
     lines: List[Tuple[str, str]] = []
     last_was_agent = False
-    for raw in (text or "").splitlines():
+    for raw in (text or "").lstrip("\ufeff").splitlines():
         line = raw.split("#", 1)[0].strip()
         if ":" not in line:
             continue
@@ -83,9 +85,15 @@ def parse_robots(text: str, agent: str = AGENT_TOKEN) -> RobotsRules:
         for key, value in group_lines:
             if key == "crawl-delay":
                 try:
-                    result.crawl_delay = float(value)
+                    delay = float(value)
                 except ValueError:
-                    pass
+                    continue
+                if not math.isfinite(delay) or delay < 0:
+                    continue
+                if delay > MAX_CRAWL_DELAY_SECONDS:
+                    # Honoring a longer delay would stall the collection; skip the host instead.
+                    result.deny_all = True
+                result.crawl_delay = min(delay, MAX_CRAWL_DELAY_SECONDS)
             elif value:
                 result.rules.append((key == "allow", value, _compile(value)))
     return result
@@ -93,8 +101,13 @@ def parse_robots(text: str, agent: str = AGENT_TOKEN) -> RobotsRules:
 
 def _default_fetch(client: httpx.Client, url: str) -> Tuple[int, str]:
     try:
-        resp = client.get(url, follow_redirects=True)
-        return resp.status_code, resp.text[:MAX_ROBOTS_BYTES]
+        with client.stream("GET", url, follow_redirects=True) as resp:
+            body = bytearray()
+            for chunk in resp.iter_bytes():
+                body.extend(chunk)
+                if len(body) >= MAX_ROBOTS_BYTES:
+                    break
+            return resp.status_code, bytes(body[:MAX_ROBOTS_BYTES]).decode("utf-8", "replace")
     except httpx.HTTPError:
         return 0, ""
 
@@ -133,8 +146,12 @@ class RobotsGuard:
             cached = self._cache.get(origin)
         if cached and cached[1] > now:
             return cached[0]
+        self.wait_turn(f"{origin}/robots.txt", 0.0)
         status, text = self._fetch(client, f"{origin}/robots.txt")
-        if 200 <= status < 300:
+        if status == 429:
+            # Rate-limited: treat like a server error instead of "no robots.txt".
+            rules, ttl = RobotsRules(deny_all=True), FAILURE_TTL_SECONDS
+        elif 200 <= status < 300:
             rules, ttl = parse_robots(text), OK_TTL_SECONDS
         elif 400 <= status < 500:
             rules, ttl = RobotsRules(), OK_TTL_SECONDS

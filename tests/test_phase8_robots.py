@@ -107,9 +107,10 @@ def test_wait_turn_uses_crawl_delay_per_host():
     guard.check(None, "https://h.example/a")
     guard.wait_turn("https://h.example/a", 1.0)
     guard.wait_turn("https://h.example/b", 1.0)
-    assert sleeps == [pytest.approx(3.0)]
+    # the robots.txt fetch counts as a request to the host, so the first page also waits
+    assert sleeps == [pytest.approx(3.0), pytest.approx(3.0)]
     guard.wait_turn("https://other.example/a", 1.0)
-    assert sleeps == [pytest.approx(3.0)]
+    assert sleeps == [pytest.approx(3.0), pytest.approx(3.0)]
 
 
 def _calls_handler(seen, response):

@@ -15,6 +15,7 @@ from app.scrapers.base import create_http_client
 from app.services import company_probe_service, scraper_service, sources_service
 
 SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
+MAX_COMPANY_CHARS = 80
 
 router = APIRouter(prefix="/sources", tags=["sources"])
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / "templates"))
@@ -35,6 +36,7 @@ def view_sources(request: Request, session: Session = Depends(get_session)):
 
 @router.post("/company-test", response_class=HTMLResponse)
 def company_test(request: Request, company: str = Form(""), session: Session = Depends(get_session)):
+    company = (company or "")[:MAX_COMPANY_CHARS]
     results = []
     if company_probe_service.slug_candidates(company):
         client = create_http_client()
@@ -53,7 +55,9 @@ def company_test(request: Request, company: str = Form(""), session: Session = D
 def add_board(ats: str = Form(""), slug: str = Form(""), session: Session = Depends(get_session)):
     if ats not in ATS_NAMES or not SLUG_RE.fullmatch(slug):
         return HTMLResponse("Sistema ou empresa inválida", status_code=400)
-    company_board_dao.add_board(session, ats, slug, origin="usuario")
+    board = company_board_dao.add_board(session, ats, slug, origin="usuario")
+    if not board.enabled:  # an explicit add turns a disabled board back on
+        company_board_dao.set_enabled(session, board.id, True)
     return HTMLResponse(f'<span class="text-emerald-700 text-xs font-medium">Adicionada: {ats}/{slug}. Entra na próxima coleta.</span>')
 
 

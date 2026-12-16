@@ -155,8 +155,8 @@ def test_retry_backoff_is_at_least_one_second(monkeypatch):
     client = httpx.Client(transport=httpx.MockTransport(handler))
     base.http_get_with_retry(client, "https://x.test/", delay=1.0)
     assert calls["n"] == 2
-    # per-host pacing: first request to a fresh host does not wait; the retry waits ~max(1.0, 0.6)
-    assert len(sleeps) == 1 and sleeps[0] >= 0.99
+    # per-host pacing: the first request waits after the robots.txt fetch; the retry waits ~max(1.0, 0.6)
+    assert len(sleeps) == 2 and all(s >= 0.99 for s in sleeps)
 
 
 def test_retry_backoff_works_without_delay(monkeypatch):

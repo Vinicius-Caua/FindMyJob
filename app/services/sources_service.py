@@ -19,7 +19,7 @@ def _status_label(src: JobSource, details: Optional[Dict[str, object]]) -> str:
     if not details:
         return "sem coleta ainda"
     error = str(details.get("error") or "")
-    if "robots.txt" in error and int(details.get("fetched") or 0) == 0:
+    if "robots" in error and int(details.get("fetched") or 0) == 0:
         return "bloqueada pelo robots.txt"
     if error:
         return "erro"

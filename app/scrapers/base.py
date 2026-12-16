@@ -139,8 +139,8 @@ class BoardSource(JobSource):
                 except RobotsDisallowed as exc:
                     self.board_results[slug] = BoardResult(slug=slug, status="robots", error=str(exc)[:220])
                     continue
-                except (httpx.HTTPError, ValueError) as exc:
-                    self.board_results[slug] = BoardResult(slug=slug, status="erro", error=str(exc)[:220])
+                except Exception as exc:  # one bad board (HTTP or unexpected payload) never stops the others
+                    self.board_results[slug] = BoardResult(slug=slug, status="erro", error=(str(exc) or exc.__class__.__name__)[:220])
                     continue
                 status = "ok" if total > 0 else "vazio"
                 self.board_results[slug] = BoardResult(slug=slug, status=status, total=total, kept=len(jobs))
@@ -223,7 +223,7 @@ def http_get_with_retry(
             raise
         except httpx.HTTPError as exc:
             last_exc = exc
-            if attempt < max_retries:
+            if attempt < max_retries and not isinstance(exc, httpx.TooManyRedirects):
                 continue
             raise
     assert last_exc is not None
