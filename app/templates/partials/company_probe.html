@@ -12,6 +12,7 @@
         {% if r.status == 'encontrada' %}
           <span class="text-emerald-700 font-medium">{{ r.kept }} de {{ r.total }} vagas</span>
           {% if r.sample_titles %}<span class="block text-xs text-slate-600">{{ r.sample_titles | join(' · ') }}</span>{% endif %}
+          {% if r.total == 0 %}<span class="block text-xs text-slate-500">A conta existe, mas está sem vagas abertas agora.</span>{% endif %}
         {% elif r.status == 'nao_encontrada' %}<span class="text-slate-500">Não encontrada</span>
         {% elif r.status == 'robots' %}<span class="text-rose-700">Bloqueado pelo robots.txt</span>
         {% elif r.status == 'limitado' %}<span class="text-amber-700">Limitado pelo site, tente mais tarde</span>

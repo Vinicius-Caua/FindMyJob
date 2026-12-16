@@ -86,3 +86,14 @@ def test_add_board_route(client):
 def test_company_test_route_empty_name(client):
     resp = client.post("/sources/company-test", data={"company": ""})
     assert resp.status_code == 200 and "Digite o nome de uma empresa" in resp.text
+
+
+def test_company_test_route_marks_empty_board(client, monkeypatch):
+    from app.services import company_probe_service as cps
+
+    def fake_probe(session, name, client=None, sleep=None):
+        return [cps.ProbeResult(ats="greenhouse", slug="acme", status="encontrada", total=0, kept=0)]
+
+    monkeypatch.setattr(cps, "probe_company", fake_probe)
+    resp = client.post("/sources/company-test", data={"company": "Acme"})
+    assert "0 de 0 vagas" in resp.text and "sem vagas abertas agora" in resp.text
