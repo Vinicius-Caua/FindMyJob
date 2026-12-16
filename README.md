@@ -6,7 +6,7 @@ Aplicação **100% local e privada** para ajudar quem está buscando vagas na á
 
 ## O que ele faz por você
 
-- **Coleta automática e manual:** agrega vagas de fontes brasileiras e remotas (Gupy, GitHub Issues tech, CIEE, ProgramaThor, Greenhouse, Lever, SmartRecruiters, Ashby, Jobicy, Himalayas, We Work Remotely) e permite cadastrar qualquer vaga manualmente.
+- **Coleta automática e manual:** agrega vagas de fontes brasileiras e remotas (Gupy, GitHub Issues tech, CIEE, ProgramaThor, Greenhouse, Lever, Ashby, Workable, Recruitee, Jobicy, Himalayas, We Work Remotely) e permite cadastrar qualquer vaga manualmente.
 - **Score local instantâneo (0–100, zero tokens):** ordena as vagas pelo seu perfil (tags com autocomplete, tags a evitar, idiomas com proficiência, senioridade, modelo de trabalho e região) + bônus automático pelos gostos aprendidos das suas **vagas favoritadas**.
 - **IA sob demanda + Cache:** botão **Analisar e resumir vaga com IA** para você só gastar tokens quando achar necessário. Se já foi analisada para o mesmo perfil, carrega do cache local com **0 tokens gastos**.
 - **Privacidade real (Zero PII para a IA):** nome, e-mail, telefone, LinkedIn, GitHub e portfólio são removidos antes de qualquer envio ao Gemini e reinseridos apenas localmente na hora de gerar os PDFs/DOCXs.
@@ -223,20 +223,32 @@ O resultado final é limitado ao intervalo `0..100` e os motivos do score (tags 
 ### APIs Oficiais de ATS e Feeds Remotos (ativas sem chave)
 - **Greenhouse** (`app/scrapers/greenhouse.py`): 24 empresas configuráveis no Brasil/LATAM/Remoto (`stone`, `c6bank`, `xpinc`, `quintoandar`, `inter`, `gympass`, `ebanx`, `vtex`, `stripe`, `datadog`, `databricks`, etc.).
 - **Lever** (`app/scrapers/lever.py`): empresas configuráveis (`ciandt`, `neon`, `flashapp`, `kavak`, `loadsmart`).
-- **SmartRecruiters** (`app/scrapers/smartrecruiters.py`): API oficial filtrada por `country=br` (`BoschGroup`, `Experian`, `NielsenIQ`).
 - **Ashby** (`app/scrapers/ashby.py`): empresas tech modernas (`supabase`, `linear`, `posthog`, `airbyte`, `replit`, etc.).
+- **Workable** (`app/scrapers/workable.py`) e **Recruitee** (`app/scrapers/recruitee.py`): APIs públicas de vagas. Começam sem empresas; adicione pela tela **Fontes** com "Testar empresa".
+- As empresas de Greenhouse, Lever, Ashby, Workable e Recruitee ficam no banco (`company_board`), e cada PC tem a sua lista. Uma empresa com erro não derruba as outras.
 - **Jobicy**, **Himalayas** e **We Work Remotely RSS**: vagas remotas internacionais com filtro regional (`geo=brazil`/`latam`).
 
 ### Fontes Opcionais por Variável de Ambiente (`.env`)
 - **Adzuna BR** (`ADZUNA_APP_ID` + `ADZUNA_APP_KEY`): agregador oficial no Brasil (`https://developer.adzuna.com/`).
 - **JSearch / Google for Jobs via RapidAPI** (`JSEARCH_RAPIDAPI_KEY`): retorna legalmente vagas indexadas no Brasil de **LinkedIn, Indeed, Glassdoor, InfoJobs, Catho e Vagas.com** via REST JSON oficial.
-- **Remotive** (`ENABLE_REMOTIVE=true`): desabilitado por padrão (tier gratuito retorna poucas vagas sem filtro).
 - **Cadastro manual** (`+ Adicionar vaga manual`) + atalho **Buscar no LinkedIn** na tela de vagas.
 
 ### Fontes Descartadas para Scraping Direto (Respeito a `robots.txt` e Termos de Uso)
 - **LinkedIn, Indeed, Glassdoor, Trabalha Brasil, Coodesh, APInfo:** bloqueiam coleta automatizada via `robots.txt` e/ou Termos de Uso.
 - **InfoJobs, Catho, BNE, Vagas.com.br:** proíbem expressamente robôs/crawlers/scraping nos Termos de Uso (cobertas legalmente via **Adzuna BR** e **JSearch**).
 - **Nube, GeekHunter, Trampos.co, Sólides:** frontend SPA vazio ou dependente de login.
+- **SmartRecruiters e Remotive:** saíram na fase 8 porque o `robots.txt` delas bloqueia a coleta.
+
+### Fontes e robots.txt
+
+- Toda requisição de coleta passa por uma trava que lê o `robots.txt` do site antes. Se o site não permite, a requisição não sai.
+- A trava segue o grupo `findmyjob` ou, sem ele, o grupo `*`, e respeita o `Crawl-delay`.
+- O `robots.txt` fica guardado por 24 h. Se o site falhar ao entregar o arquivo, o host fica bloqueado por 10 minutos.
+- Redirecionamentos passam pela trava de novo, inclusive para outro domínio.
+- A tela **Fontes** (menu do topo) mostra os números da última coleta de cada fonte. O botão **Testar** roda uma coleta só daquela fonte, sem mudar a "Última coleta".
+- **Testar empresa** procura um nome nos cinco sistemas de recrutamento, com 1 s entre pedidos e sem salvar vagas. Se encontrar, **Adicionar** põe a empresa na próxima coleta.
+
+> Não abra data/findmyjob.db com outro programa enquanto o app estiver rodando; use a tela Fontes, ou pare o container antes.
 
 ---
 

@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
 from app.controllers import profile_controller
-from app.db import init_db
+from app.db import get_engine, init_db
 
 
 @asynccontextmanager
@@ -29,6 +29,11 @@ async def lifespan(_app: FastAPI):
             scheduler.shutdown(wait=False)
         except Exception:
             pass
+    try:
+        # Close pooled SQLite connections so the WAL is checkpointed and released on stop.
+        get_engine().dispose()
+    except Exception:
+        pass
 
 
 def create_app() -> FastAPI:

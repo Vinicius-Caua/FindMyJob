@@ -2,8 +2,8 @@
 
 ## Status Atual
 
-- **Fase atual:** Fase 7 — Faixa de nível, coleta em dia e contexto de carreira
-- **Estado:** concluída (todas as Fases 0 a 7 finalizadas e verificadas)
+- **Fase atual:** Fase 8 — Fontes com trava de robots.txt
+- **Estado:** concluída (todas as Fases 0 a 8 finalizadas e verificadas)
 - **Última atualização:** 2026-12-15
 
 ---
@@ -19,6 +19,7 @@
 - [x] **Fase 5 — Candidaturas:** fluxo "Candidatar-se" abrindo link original + confirmação ao voltar vinculando `cv_version_id`, 10 status + linha do tempo `application_event`, Kanban + Tabela, filtros, anotações, data de próxima ação e destaque visual para `enviada` >15 dias sem mudança + testes (`test_phase5_applications.py`).
 - [x] **Fase 6 — Fontes Extras e Acabamento:** 10 plugins adicionais (`Greenhouse`, `Lever`, `SmartRecruiters`, `Ashby`, `Adzuna BR`, `JSearch`, `Jobicy`, `Himalayas`, `WeWorkRemotely RSS`, `Remotive`), testes (`test_phase6_extra_sources.py`), `README.md` completo, verificação Docker + `pytest -v` + smoke tests HTTP.
 - [x] **Fase 7 — Faixa de nível, coleta em dia e contexto de carreira:** faixa de nível no perfil (`seniority_min`/`seniority_max`, com migração a partir de `seniority`), classificação de nível mais precisa (dica da fonte, título, anos de experiência, cargos de gestão e arquitetura como sênior) com reclassificação única das vagas existentes, Gupy com mais termos e páginas e no mínimo 1 s entre requisições, registro de coletas (`scrape_run`) com coleta ao subir quando a última está velha e rótulo "Última coleta" no cabeçalho, filtro "Novas desde a última visita" (`jobs_last_visit_at`/`jobs_previous_visit_at`), campo "Contexto de carreira" com resumo gerado uma única vez (`career_brief_v1.md`) e as ações "Mensagem para recrutador" e "Preparar entrevista" + testes (`tests/test_phase7_*.py`, suíte com 109 testes passando) + verificação no app real sobre uma cópia do banco.
+- [x] **Fase 8 — Fontes com trava de robots.txt:** trava de `robots.txt` em toda requisição de coleta (`app/scrapers/robots.py`, RFC 9309, `Crawl-delay`, redirecionamentos conferidos), SmartRecruiters e Remotive removidas, empresas dos sistemas de recrutamento no banco (`company_board`) com falha isolada por empresa, novas fontes Workable e Recruitee, detalhes por fonte em cada coleta (`source_details_json`), tela **Fontes** com botão Testar e "Testar empresa", banco fechado ao parar o app + testes (`tests/test_phase8_*.py`).
 
 ---
 
@@ -26,14 +27,16 @@
 
 ### Ativas / Implementadas
 - **Fase 2 (núcleo):** `gupy`, `github` (8 repos BR), `ciee` (API JSON pública), `programathor` (ToS sem vedação a coleta + `robots.txt` liberado).
-- **Fase 6 (APIs oficiais & RSS):** `greenhouse` (24 empresas BR/Big Tech), `lever` (5 empresas BR/LATAM), `smartrecruiters` (`country=br`), `ashby`, `jobicy`, `himalayas`, `weworkremotely` (RSS).
-- **Fase 6 (opcionais via `.env`):** `adzuna` (`ADZUNA_APP_ID` + `ADZUNA_APP_KEY`), `jsearch` (`JSEARCH_RAPIDAPI_KEY` — agrega Google for Jobs cobrindo LinkedIn/Indeed/Glassdoor/InfoJobs/Catho/Vagas.com), `remotive` (`ENABLE_REMOTIVE=true`, desabilitado por padrão).
+- **Fase 6 (APIs oficiais & RSS):** `greenhouse` (24 empresas BR/Big Tech), `lever` (5 empresas BR/LATAM), `ashby`, `jobicy`, `himalayas`, `weworkremotely` (RSS).
+- **Fase 6 (opcionais via `.env`):** `adzuna` (`ADZUNA_APP_ID` + `ADZUNA_APP_KEY`), `jsearch` (`JSEARCH_RAPIDAPI_KEY` — agrega Google for Jobs cobrindo LinkedIn/Indeed/Glassdoor/InfoJobs/Catho/Vagas.com).
+- **Fase 8 (APIs públicas de vagas):** `workable` e `recruitee`, começam sem empresas e recebem empresas pela tela Fontes.
 
 ### Descartadas para Scraping Direto (e Motivo)
 - **InfoJobs BR, Catho, BNE, Vagas.com.br:** proíbem coleta automatizada/crawlers/scraping nos Termos de Uso. Substituídas legalmente pelos plugins oficiais `adzuna` e `jsearch`.
 - **LinkedIn, Indeed, Glassdoor, Trabalha Brasil, Coodesh, APInfo:** vedação via `robots.txt` e/ou Termos de Uso.
 - **Nube, GeekHunter, Trampos.co, Sólides Vagas:** SPA vazio no HTML estático ou dependente de autenticação de estudante.
 - **IMAP (leitura de e-mails):** explicitamente fora do escopo atual.
+- **SmartRecruiters e Remotive (fase 8):** `robots.txt`.
 
 ---
 
@@ -55,6 +58,14 @@
 - **Contexto de carreira e as duas ações:** o texto fica no perfil, com aviso para não colar nomes internos nem dados de clientes. O Gemini resume o texto uma única vez (resumo reaproveitado pelo hash) e só as ações "Mensagem para recrutador" e "Preparar entrevista" o usam, ambas sobre o JSON da análise e apenas em vagas já analisadas. A análise normal não usa o contexto e não gasta cota extra. Todo texto passa por `sanitize_pii` antes de ir ao Gemini, e as chamadas respeitam os limites diários existentes.
 - **Windows e WSL2:** no PC dela (Windows, Docker Desktop) a pasta `./data` fica montada do Windows, e o SQLite em modo WAL pode dar "database is locked" ou erro de I/O, risco maior agora que a coleta ao subir grava enquanto ela navega. O `busy_timeout=5000` ajuda. Se o erro aparecer, o plano B, sem mudar código, é clonar o repositório dentro do WSL2 e rodar o compose de lá. Também convém ligar "Start Docker Desktop when you sign in".
 - **Verificação no app real (15/12, cópia do banco, sem chave do Gemini):** a coleta ao subir levou cerca de 1 min 30 s e fechou com 427 novas, 2480 atualizadas, 4 encerradas e nenhum erro; o cabeçalho passou de "Coletando agora…" para "Última coleta: há 0 min". O perfil mostra a faixa de nível e o campo de contexto com o aviso, e uma vaga já analisada mostra os dois botões novos.
+
+## Decisões da Fase 8
+
+- **Trava de robots.txt sem chave para desligar:** toda requisição de coleta passa por `http_get_with_retry`, que consulta a trava antes de sair. Não existe configuração de produção que desligue a trava; só os testes trocam a trava por outra.
+- **Empresas no banco:** cada PC tem a própria lista de empresas (`company_board`). A semente padrão nunca religa uma empresa que a pessoa desligou, e empresas padrão só podem ser desligadas, não removidas.
+- **"Testar empresa":** no máximo 2 variações do nome × 5 sistemas, sem novas tentativas e com 1 s entre pedidos. Não salva vagas. Uma conta que existe sem vagas aparece como "0 de 0 vagas", com o aviso de que está sem vagas abertas agora (o Nubank tem contas antigas assim no Greenhouse e no Workable).
+- **Banco fechado ao parar:** o app fecha as conexões do SQLite ao desligar, e o WAL é gravado no arquivo principal.
+- **Verificação ao vivo (16/12, banco temporário, sem chave do Gemini):** a coleta ao subir levou cerca de 1 min. Números por fonte (trazidas): Gupy 9, GitHub 80, CIEE 130, ProgramaThor 17, Greenhouse 1882, Lever 141, Ashby 633, Jobicy 44, Himalayas 20, We Work Remotely 25, Workable 0 e Recruitee 0 (as duas começam sem empresas). Nenhuma fonte ficou bloqueada pelo `robots.txt`. "Testar empresa" com Nubank levou 6 s e achou o Ashby com 70 de 92 vagas. O formato real da API do Workable (conta `huggingface`, 7 vagas) bate com o leitor. Ao parar, não sobrou arquivo `-wal` nem `-shm`.
 
 ---
 
